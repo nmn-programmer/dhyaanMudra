@@ -3,7 +3,7 @@
  * Hardened with defensive schema validation and outcome-based querying
  */
 
-import { AppSettings, Technique, UserStats, SessionRecord, OutcomeCategory } from '../types/breathwork';
+import { AppSettings, Technique, UserStats, SessionRecord, OutcomeCategory, CyclePreferences } from '../types/breathwork';
 import { DEFAULT_TECHNIQUES } from '../data/techniques';
 import { ACHIEVEMENT_DEFINITIONS, Achievement } from '../types/achievements';
 import { setIdbItem, STORES } from './indexedDb';
@@ -11,6 +11,13 @@ import { setIdbItem, STORES } from './indexedDb';
 const SETTINGS_KEY = 'aetheria_settings_v1';
 const CUSTOM_TECHNIQUES_KEY = 'aetheria_custom_techniques_v1';
 const STATS_KEY = 'aetheria_stats_v1';
+const CYCLE_PREFS_KEY = 'dhyaan_cycle_prefs_v1';
+
+export const DEFAULT_CYCLE_PREFERENCES: CyclePreferences = {
+  techniqueCyclePreferences: {},
+  customCyclePresets: [4, 8, 12, 16],
+  recentCycleCounts: [4, 8],
+};
 
 export const DEFAULT_SETTINGS: AppSettings = {
   audioGuidance: 'singing-bowl',
@@ -69,6 +76,73 @@ export function saveSettings(settings: AppSettings) {
   } catch {
     // Ignore storage quota errors
   }
+}
+
+export function loadCyclePreferences(): CyclePreferences {
+  try {
+    const raw = localStorage.getItem(CYCLE_PREFS_KEY);
+    if (!raw) return DEFAULT_CYCLE_PREFERENCES;
+    const parsed = JSON.parse(raw);
+    return {
+      techniqueCyclePreferences: typeof parsed.techniqueCyclePreferences === 'object' && parsed.techniqueCyclePreferences !== null
+        ? parsed.techniqueCyclePreferences
+        : {},
+      customCyclePresets: Array.isArray(parsed.customCyclePresets) && parsed.customCyclePresets.length > 0
+        ? parsed.customCyclePresets.filter((n: unknown) => typeof n === 'number' && n >= 0)
+        : DEFAULT_CYCLE_PREFERENCES.customCyclePresets,
+      recentCycleCounts: Array.isArray(parsed.recentCycleCounts) && parsed.recentCycleCounts.length > 0
+        ? parsed.recentCycleCounts.filter((n: unknown) => typeof n === 'number' && n >= 0)
+        : DEFAULT_CYCLE_PREFERENCES.recentCycleCounts,
+    };
+  } catch {
+    return DEFAULT_CYCLE_PREFERENCES;
+  }
+}
+
+export function saveCyclePreferences(prefs: CyclePreferences) {
+  try {
+    localStorage.setItem(CYCLE_PREFS_KEY, JSON.stringify(prefs));
+    setIdbItem(STORES.SETTINGS, 'cycle_preferences', prefs).catch(() => {});
+  } catch {
+    // Ignore
+  }
+}
+
+export function saveTechniqueCyclePreference(techniqueId: string, cycles: number): CyclePreferences {
+  const current = loadCyclePreferences();
+  const updated: CyclePreferences = {
+    ...current,
+    techniqueCyclePreferences: {
+      ...current.techniqueCyclePreferences,
+      [techniqueId]: cycles,
+    },
+    // Also record in recents
+    recentCycleCounts: [cycles, ...current.recentCycleCounts.filter(c => c !== cycles)].slice(0, 5),
+  };
+  saveCyclePreferences(updated);
+  return updated;
+}
+
+export function addCustomCyclePreset(cycles: number): CyclePreferences {
+  const current = loadCyclePreferences();
+  if (current.customCyclePresets.includes(cycles)) return current;
+  const updatedPresets = [...current.customCyclePresets, cycles].sort((a, b) => a - b);
+  const updated: CyclePreferences = {
+    ...current,
+    customCyclePresets: updatedPresets,
+  };
+  saveCyclePreferences(updated);
+  return updated;
+}
+
+export function removeCustomCyclePreset(cycles: number): CyclePreferences {
+  const current = loadCyclePreferences();
+  const updated: CyclePreferences = {
+    ...current,
+    customCyclePresets: current.customCyclePresets.filter(c => c !== cycles),
+  };
+  saveCyclePreferences(updated);
+  return updated;
 }
 
 export function loadCustomTechniques(): Technique[] {

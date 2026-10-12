@@ -38,7 +38,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 text-white font-medium text-sm shadow-lg shadow-indigo-950/40 hover:opacity-95 transition active:scale-[0.98]"
       >
         <Download className="w-4 h-4" />
-        <span>Install Aetheria PWA</span>
+        <span>Install Dhyaan Mudra PWA</span>
       </button>
     );
   }

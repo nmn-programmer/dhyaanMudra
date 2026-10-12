@@ -1,9 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, AlertTriangle, CheckCircle2, Info, Sparkles, HeartPulse, 
-  Brain, Clock, Repeat, Play, ShieldAlert, Waves, Compass
+  Brain, Clock, Repeat, Play, ShieldAlert, Waves, Compass,
+  Plus, Trash2, History, BookmarkCheck
 } from 'lucide-react';
 import { Technique } from '../types/breathwork';
+import { 
+  loadCyclePreferences, 
+  saveTechniqueCyclePreference, 
+  addCustomCyclePreset,
+  removeCustomCyclePreset
+} from '../utils/storage';
 
 interface TechniqueInfoModalProps {
   technique: Technique | null;
@@ -16,7 +23,25 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
   onClose,
   onSelectAndStart,
 }) => {
-  const [selectedCycles, setSelectedCycles] = useState<number>(() => technique?.defaultCycles || 6);
+  const [cyclePrefs, setCyclePrefs] = useState(() => loadCyclePreferences());
+  const [selectedCycles, setSelectedCycles] = useState<number>(() => {
+    if (!technique) return 6;
+    const prefs = loadCyclePreferences();
+    return prefs.techniqueCyclePreferences[technique.id] !== undefined
+      ? prefs.techniqueCyclePreferences[technique.id]
+      : (technique.defaultCycles || 6);
+  });
+  const [isAddingPreset, setIsAddingPreset] = useState(false);
+  const [newPresetValue, setNewPresetValue] = useState<number>(10);
+
+  useEffect(() => {
+    if (technique) {
+      const prefs = loadCyclePreferences();
+      setCyclePrefs(prefs);
+      const prefCycles = prefs.techniqueCyclePreferences[technique.id];
+      setSelectedCycles(prefCycles !== undefined ? prefCycles : (technique.defaultCycles || 6));
+    }
+  }, [technique]);
 
   if (!technique) return null;
 
@@ -32,15 +57,28 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
     return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
   };
 
-  // 10 minutes calculated cycles
-  const tenMinuteCycles = Math.max(1, Math.round(600 / totalCycleSeconds));
+  const handleSelectCycles = (cycles: number) => {
+    setSelectedCycles(cycles);
+    const updated = saveTechniqueCyclePreference(technique.id, cycles);
+    setCyclePrefs(updated);
+  };
 
-  const presets = [
-    { label: '4 Cycles', cycles: 4 },
-    { label: '8 Cycles', cycles: 8 },
-    { label: '10 Mins', cycles: tenMinuteCycles },
-    { label: '∞ Open Flow', cycles: 0 },
-  ];
+  const handleAddPreset = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPresetValue > 0 && newPresetValue <= 100) {
+      const updated = addCustomCyclePreset(newPresetValue);
+      setCyclePrefs(updated);
+      setSelectedCycles(newPresetValue);
+      saveTechniqueCyclePreference(technique.id, newPresetValue);
+      setIsAddingPreset(false);
+    }
+  };
+
+  const handleDeletePreset = (e: React.MouseEvent, preset: number) => {
+    e.stopPropagation();
+    const updated = removeCustomCyclePreset(preset);
+    setCyclePrefs(updated);
+  };
 
   // Helper for phase color
   const getPhaseColor = (type: string) => {
@@ -60,36 +98,39 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
     }
   };
 
+  const standardPresets = [4, 8, 12];
+  const allPresets = Array.from(new Set([...standardPresets, ...cyclePrefs.customCyclePresets])).sort((a, b) => a - b);
+
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-xl p-0 sm:p-4 animate-in fade-in duration-200">
       <div 
-        className="w-full sm:max-w-xl md:max-w-2xl lg:max-w-3xl max-h-[92vh] sm:max-h-[88vh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[#0a0d14] border border-slate-800 text-slate-200 shadow-2xl p-5 sm:p-7 relative flex flex-col"
+        className="w-full sm:max-w-2xl md:max-w-3xl lg:max-w-4xl max-h-[94vh] sm:max-h-[90vh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[#0a0d14] border border-slate-800 text-slate-200 shadow-2xl p-5 sm:p-8 relative flex flex-col"
         onClick={e => e.stopPropagation()}
       >
         {/* Header bar */}
-        <div className="flex items-start justify-between gap-4 mb-4 pb-3 border-b border-slate-800/80">
+        <div className="flex items-start justify-between gap-4 mb-6 pb-4 border-b border-slate-800/80">
           <div>
-            <div className="flex items-center gap-2 text-xs md:text-sm font-mono text-cyan-400 mb-1">
-              <span className="capitalize">{technique.category}</span>
+            <div className="flex items-center gap-2.5 text-xs sm:text-sm font-mono text-cyan-400 mb-1.5">
+              <span className="capitalize font-semibold">{technique.category}</span>
               <span>·</span>
-              <span>{totalCycleSeconds}s Complete Cycle</span>
+              <span className="text-slate-300">{totalCycleSeconds}s Complete Cycle</span>
               <span>·</span>
-              <span className="capitalize text-slate-400">{technique.target.replace('-', ' ')}</span>
+              <span className="capitalize text-slate-300">{technique.target.replace('-', ' ')}</span>
             </div>
-            <h2 className="text-xl sm:text-2xl md:text-3xl font-serif-display font-semibold text-white">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif-display font-bold text-white tracking-tight">
               {technique.name}
             </h2>
-            <p className="text-xs sm:text-sm md:text-base text-slate-400 mt-1 leading-relaxed">
+            <p className="text-sm sm:text-base md:text-lg text-slate-300 mt-1.5 leading-relaxed font-sans">
               {technique.subtitle}
             </p>
 
             {/* Outcome tags */}
             {technique.outcomes && technique.outcomes.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 mt-2.5">
+              <div className="flex flex-wrap gap-2 mt-3">
                 {technique.outcomes.map(out => (
                   <span 
                     key={out}
-                    className="text-[10px] sm:text-xs font-medium tracking-wide uppercase px-2.5 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/25 text-cyan-300"
+                    className="text-xs font-medium tracking-wide uppercase px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300"
                   >
                     {out === 'sleep' && '🌙 '}
                     {out === 'calm' && '🧘 '}
@@ -108,16 +149,16 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
             onClick={onClose}
             className="p-2.5 rounded-full bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5 sm:w-6 sm:h-6" />
           </button>
         </div>
 
         {/* Contraindication Alert if applicable */}
         {technique.contraindications && technique.contraindications.length > 0 && (
-          <div className="mb-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 p-3.5 sm:p-4 text-xs sm:text-sm text-amber-300 flex items-start gap-3 shadow-inner">
-            <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+          <div className="mb-6 rounded-2xl bg-amber-500/10 border border-amber-500/30 p-4 sm:p-5 text-sm sm:text-base text-amber-300 flex items-start gap-3.5 shadow-inner">
+            <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6 text-amber-400 shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <strong className="font-semibold block text-amber-200 text-sm">Medical Considerations</strong>
+              <strong className="font-semibold block text-amber-200 text-base sm:text-lg">Medical &amp; Clinical Considerations</strong>
               {technique.contraindications.map((contra, idx) => (
                 <p key={idx} className="text-amber-300/90 leading-relaxed">{contra}</p>
               ))}
@@ -125,20 +166,33 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
           </div>
         )}
 
+        {/* Biological Mechanism & Clinical Science (ENLARGED TYPOGRAPHY) */}
+        <div className="mb-6 bg-slate-900/60 border border-indigo-900/40 rounded-3xl p-5 sm:p-6 shadow-lg shadow-indigo-950/20">
+          <div className="flex items-center gap-2.5 mb-3 text-indigo-300">
+            <Brain className="w-5 h-5 sm:w-6 sm:h-6 text-indigo-400" />
+            <h3 className="text-sm sm:text-base md:text-lg font-bold uppercase tracking-wider">
+              Biological &amp; Neurological Mechanism
+            </h3>
+          </div>
+          <div className="text-sm sm:text-base md:text-lg lg:text-xl text-slate-100 font-sans leading-relaxed tracking-normal p-4 sm:p-5 rounded-2xl bg-[#0c101a] border border-slate-800/80">
+            {technique.science}
+          </div>
+        </div>
+
         {/* Proportional Phase Architecture Timeline */}
-        <div className="mb-6 bg-slate-950/80 border border-slate-800/90 rounded-2xl p-4 sm:p-5">
-          <div className="flex items-center justify-between mb-2.5">
-            <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-              <HeartPulse className="w-4 h-4 text-cyan-400" />
+        <div className="mb-6 bg-slate-950/80 border border-slate-800/90 rounded-3xl p-5 sm:p-6">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-xs sm:text-sm md:text-base font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+              <HeartPulse className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-400" />
               <span>Phase Architecture &amp; Pacing</span>
             </h3>
-            <span className="text-xs font-mono text-cyan-300">
-              {technique.steps.length} Steps · {totalCycleSeconds}s Total
+            <span className="text-xs sm:text-sm font-mono text-cyan-300 font-semibold">
+              {technique.steps.length} Steps · {totalCycleSeconds}s Complete Cycle
             </span>
           </div>
 
           {/* Proportional Bar */}
-          <div className="w-full h-3 rounded-full bg-slate-900 overflow-hidden flex mb-4 border border-slate-800 shadow-inner">
+          <div className="w-full h-3.5 sm:h-4 rounded-full bg-slate-900 overflow-hidden flex mb-4 border border-slate-800 shadow-inner">
             {technique.steps.map((step, idx) => {
               const widthPct = Math.max(8, (step.duration / totalCycleSeconds) * 100);
               const phaseStyle = getPhaseColor(step.type);
@@ -154,25 +208,25 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
           </div>
 
           {/* Unclipped Step Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
             {technique.steps.map((step, idx) => {
               const phaseStyle = getPhaseColor(step.type);
               return (
                 <div 
                   key={idx}
-                  className={`rounded-xl border p-3 flex flex-col justify-between transition ${phaseStyle.lightBg} ${phaseStyle.border}`}
+                  className={`rounded-2xl border p-3.5 sm:p-4 flex flex-col justify-between transition ${phaseStyle.lightBg} ${phaseStyle.border}`}
                 >
-                  <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="font-mono text-[11px] font-semibold text-slate-400">Step {idx + 1}</span>
-                    <span className={`font-mono font-bold text-xs sm:text-sm ${phaseStyle.text}`}>
+                  <div className="flex items-center justify-between text-xs sm:text-sm mb-2">
+                    <span className="font-mono text-xs font-semibold text-slate-400">Step {idx + 1}</span>
+                    <span className={`font-mono font-bold text-sm sm:text-base ${phaseStyle.text}`}>
                       {step.duration}s
                     </span>
                   </div>
-                  <div className="text-xs sm:text-sm font-semibold text-white mb-1">
+                  <div className="text-sm sm:text-base font-semibold text-white mb-1">
                     {step.label}
                   </div>
                   {step.subLabel && (
-                    <div className="text-[11px] sm:text-xs text-slate-300/90 leading-relaxed mt-0.5">
+                    <div className="text-xs sm:text-sm text-slate-300/90 leading-relaxed mt-1">
                       {step.subLabel}
                     </div>
                   )}
@@ -182,88 +236,165 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
           </div>
         </div>
 
-        {/* Biological Mechanism & Clinical Science */}
-        <div className="mb-6 bg-slate-900/50 border border-slate-800/80 rounded-2xl p-4 sm:p-5">
-          <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-300 mb-2 flex items-center gap-2">
-            <Brain className="w-4 h-4 text-indigo-400" />
-            <span>Biological &amp; Neurological Mechanism</span>
-          </h3>
-          <p className="text-xs sm:text-sm md:text-base leading-relaxed text-slate-300">
-            {technique.science}
-          </p>
-        </div>
-
-        {/* Benefits & Considerations */}
+        {/* Benefits & Application */}
         <div className="mb-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="bg-slate-900/40 border border-slate-800/70 rounded-2xl p-4">
-            <h4 className="text-xs sm:text-sm font-semibold text-emerald-400 mb-2.5 flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4" />
+          <div className="bg-slate-900/40 border border-slate-800/70 rounded-2xl p-4 sm:p-5">
+            <h4 className="text-sm sm:text-base font-semibold text-emerald-400 mb-3 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
               <span>Primary Benefits</span>
             </h4>
-            <ul className="space-y-1.5 text-xs sm:text-sm text-slate-300">
+            <ul className="space-y-2 text-xs sm:text-sm md:text-base text-slate-200">
               {technique.pros.map((p, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80 mt-1.5 shrink-0" />
+                <li key={i} className="flex items-start gap-2.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400/80 mt-2 shrink-0" />
                   <span className="leading-relaxed">{p}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="bg-slate-900/40 border border-slate-800/70 rounded-2xl p-4">
-            <h4 className="text-xs sm:text-sm font-semibold text-slate-300 mb-2.5 flex items-center gap-1.5">
-              <Info className="w-4 h-4 text-slate-400" />
+          <div className="bg-slate-900/40 border border-slate-800/70 rounded-2xl p-4 sm:p-5">
+            <h4 className="text-sm sm:text-base font-semibold text-slate-300 mb-3 flex items-center gap-2">
+              <Info className="w-4 h-4 sm:w-5 sm:h-5 text-slate-400" />
               <span>Application &amp; Timing</span>
             </h4>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-2">
+            <p className="text-xs sm:text-sm md:text-base text-slate-300 leading-relaxed mb-3">
               {technique.description}
             </p>
             {technique.recommendedMinutes && (
-              <div className="text-[11px] sm:text-xs font-mono text-cyan-300 mt-2 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5" />
+              <div className="text-xs sm:text-sm font-mono text-cyan-300 flex items-center gap-2">
+                <Clock className="w-4 h-4" />
                 <span>Recommended: {technique.recommendedMinutes} minutes daily</span>
               </div>
             )}
           </div>
         </div>
 
-        {/* Practice Cycle Selector & Start Action Footer */}
-        <div className="pt-4 border-t border-slate-800/90 space-y-3">
+        {/* Practice Cycle Selector & Custom Presets Footer */}
+        <div className="pt-4 border-t border-slate-800/90 space-y-3.5">
           <div className="flex items-center justify-between">
-            <span className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <span className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
               <Repeat className="w-4 h-4 text-cyan-400" />
               <span>Session Target</span>
+              {cyclePrefs.techniqueCyclePreferences[technique.id] !== undefined && (
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 flex items-center gap-1">
+                  <BookmarkCheck className="w-3 h-3" />
+                  <span>Remembered</span>
+                </span>
+              )}
             </span>
-            <span className="text-xs sm:text-sm font-mono text-cyan-300 font-semibold">
-              {formatTotalTime(selectedCycles)}
+            <span className="text-xs sm:text-sm md:text-base font-mono text-cyan-300 font-bold">
+              {selectedCycles > 0 ? `${selectedCycles} Cycles (${formatTotalTime(selectedCycles)})` : '∞ Open Flow'}
             </span>
           </div>
 
-          <div className="grid grid-cols-4 gap-2">
-            {presets.map(p => (
+          {/* Presets Grid */}
+          <div className="flex flex-wrap items-center gap-2">
+            {allPresets.map(preset => (
               <button
-                key={p.label}
+                key={preset}
                 type="button"
-                onClick={() => setSelectedCycles(p.cycles)}
-                className={`py-2 px-2 rounded-xl text-xs sm:text-sm font-medium transition ${
-                  selectedCycles === p.cycles
+                onClick={() => handleSelectCycles(preset)}
+                className={`group py-2 px-3 rounded-xl text-xs sm:text-sm font-medium transition flex items-center gap-1.5 ${
+                  selectedCycles === preset
                     ? 'bg-slate-800 border border-cyan-400 text-white font-semibold shadow-md'
-                    : 'bg-slate-900/80 border border-slate-800 text-slate-400 hover:text-slate-200'
+                    : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
                 }`}
               >
-                {p.label}
+                <span>{preset} Cycles</span>
+                {cyclePrefs.customCyclePresets.includes(preset) && !standardPresets.includes(preset) && (
+                  <span
+                    onClick={(e) => handleDeletePreset(e, preset)}
+                    title="Remove custom preset"
+                    className="opacity-60 group-hover:opacity-100 hover:text-rose-400 transition ml-1"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </span>
+                )}
               </button>
             ))}
+
+            {/* Open Flow */}
+            <button
+              type="button"
+              onClick={() => handleSelectCycles(0)}
+              className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-medium transition ${
+                selectedCycles === 0
+                  ? 'bg-slate-800 border border-cyan-400 text-white font-semibold shadow-md'
+                  : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
+              }`}
+            >
+              ∞ Open Flow
+            </button>
+
+            {/* Add Custom Preset Button */}
+            {!isAddingPreset ? (
+              <button
+                type="button"
+                onClick={() => setIsAddingPreset(true)}
+                className="py-2 px-2.5 rounded-xl border border-dashed border-slate-700 hover:border-cyan-400 text-slate-400 hover:text-cyan-300 text-xs font-medium flex items-center gap-1 transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Custom Preset</span>
+              </button>
+            ) : (
+              <form onSubmit={handleAddPreset} className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-cyan-400/80">
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={newPresetValue}
+                  onChange={e => setNewPresetValue(parseInt(e.target.value) || 1)}
+                  className="w-14 bg-slate-950 text-white font-mono text-xs px-2 py-1 rounded-lg border border-slate-700 text-center focus:outline-none focus:border-cyan-400"
+                  autoFocus
+                />
+                <button
+                  type="submit"
+                  className="px-2 py-1 bg-cyan-500 text-slate-950 rounded-lg text-xs font-bold hover:bg-cyan-400 transition"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsAddingPreset(false)}
+                  className="p-1 text-slate-400 hover:text-white"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </form>
+            )}
           </div>
+
+          {/* Recently Used Counts if available */}
+          {cyclePrefs.recentCycleCounts && cyclePrefs.recentCycleCounts.length > 0 && (
+            <div className="flex items-center gap-2 pt-1">
+              <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
+                <History className="w-3 h-3 text-slate-500" />
+                <span>Recently used:</span>
+              </span>
+              <div className="flex items-center gap-1.5">
+                {cyclePrefs.recentCycleCounts.map(count => (
+                  <button
+                    key={count}
+                    type="button"
+                    onClick={() => handleSelectCycles(count)}
+                    className="text-[11px] font-mono px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-cyan-500/50 transition"
+                  >
+                    {count === 0 ? '∞' : `${count}c`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <button
             onClick={() => {
               onSelectAndStart(technique, selectedCycles);
               onClose();
             }}
-            className="w-full py-3 sm:py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-slate-950 font-bold text-xs sm:text-sm md:text-base flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/25 active:scale-98 transition mt-2"
+            className="w-full py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-slate-950 font-bold text-sm sm:text-base md:text-lg flex items-center justify-center gap-2 shadow-xl shadow-cyan-500/25 active:scale-98 transition mt-2"
           >
-            <Play className="w-4 h-4 fill-current" />
+            <Play className="w-5 h-5 fill-current" />
             <span>Begin {technique.name} ({selectedCycles > 0 ? `${selectedCycles} Cycles` : 'Open Flow'})</span>
           </button>
         </div>

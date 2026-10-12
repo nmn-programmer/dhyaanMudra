@@ -12,7 +12,8 @@ import { triggerHaptic } from './utils/haptics';
 import { wakeLockManager } from './utils/wakeLock';
 import { 
   loadSettings, saveSettings, loadCustomTechniques, saveCustomTechniques,
-  getAllTechniques, loadUserStats, recordSessionCompletion
+  getAllTechniques, loadUserStats, recordSessionCompletion,
+  loadCyclePreferences, saveTechniqueCyclePreference
 } from './utils/storage';
 import { cloudSync } from './services/cloudSyncService';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -51,7 +52,12 @@ function MainApp() {
     const list = getAllTechniques(settings.safetyFilter);
     return list[0] || DEFAULT_TECHNIQUES[0];
   });
-  const [sessionTargetCycles, setSessionTargetCycles] = useState<number>(() => currentTechnique.defaultCycles || 6);
+  const [sessionTargetCycles, setSessionTargetCycles] = useState<number>(() => {
+    const prefs = loadCyclePreferences();
+    return prefs.techniqueCyclePreferences[currentTechnique.id] !== undefined
+      ? prefs.techniqueCyclePreferences[currentTechnique.id]
+      : (currentTechnique.defaultCycles || 6);
+  });
 
   // Session state
   const [isRunning, setIsRunning] = useState(false);
@@ -164,17 +170,31 @@ function MainApp() {
     const updated = { ...settings, ...partial };
     setSettings(updated);
     saveSettings(updated);
+    if (partial.audioGuidance && partial.audioGuidance !== 'silent' && !isRunningRef.current) {
+      audioEngine.playPhaseCue(partial.audioGuidance, 'inhale');
+    }
     if (user && !user.isGuest) {
       cloudSync.syncSettings(updated);
     }
   };
 
-  // Switch Active Technique
+  // Switch Active Technique with per-technique preference memory
   const handleSelectTechnique = useCallback((tech: Technique, customCycles?: number) => {
     setIsRunning(false);
     wakeLockManager.releaseLock();
     setCurrentTechnique(tech);
-    const targetCount = customCycles !== undefined ? customCycles : (tech.defaultCycles || 6);
+
+    const prefs = loadCyclePreferences();
+    let targetCount: number;
+    if (customCycles !== undefined) {
+      targetCount = customCycles;
+      saveTechniqueCyclePreference(tech.id, customCycles);
+    } else if (prefs.techniqueCyclePreferences[tech.id] !== undefined) {
+      targetCount = prefs.techniqueCyclePreferences[tech.id];
+    } else {
+      targetCount = tech.defaultCycles || 6;
+    }
+
     setSessionTargetCycles(targetCount);
     setCurrentStepIndex(0);
     setPhaseProgress(0);
@@ -192,6 +212,12 @@ function MainApp() {
       setCurrentPhase(firstStep.type);
       setRemainingPhaseSeconds(firstStep.duration);
     }
+  }, []);
+
+  // Update target cycles and remember for this technique
+  const handleSetCycles = useCallback((cycles: number) => {
+    setSessionTargetCycles(cycles);
+    saveTechniqueCyclePreference(currentTechniqueRef.current.id, cycles);
   }, []);
 
   // Skip Prep Buffer handler
@@ -566,49 +592,47 @@ function MainApp() {
         className="relative z-10 flex-1 flex flex-col justify-between h-full overflow-hidden transition-all duration-500"
       >
         {/* Top Header Bar */}
-        <header className={`w-full max-w-4xl mx-auto px-4 pt-safe flex items-center justify-between transition-opacity duration-700 shrink-0 ${
+        <header className={`w-full max-w-5xl mx-auto px-4 sm:px-6 pt-safe flex items-center justify-between transition-opacity duration-700 shrink-0 ${
           isZenDimmed ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}>
-          {/* Brand */}
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-cyan-500/20 to-indigo-500/20 border border-slate-700/60 flex items-center justify-center text-cyan-300">
-              <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse" />
+          {/* Brand & Status with ENLARGED TYPOGRAPHY */}
+          <div className="flex items-center gap-3 sm:gap-3.5">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-tr from-cyan-500/25 to-indigo-500/25 border border-cyan-500/40 flex items-center justify-center text-cyan-300 shadow-md shadow-cyan-950/30">
+              <span className="w-3 h-3 rounded-full bg-cyan-400 animate-pulse" />
             </div>
             <div>
-              <div className="flex items-center gap-1.5">
-                <h1 className="text-sm md:text-base font-semibold tracking-wide text-white font-serif-display">Dhyaan Mudra</h1>
-                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300">v2.4.0</span>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-white font-serif-display">
+                  Dhyaan Mudra
+                </h1>
+                <span className="text-[10px] sm:text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300">
+                  v2.4.0
+                </span>
               </div>
-              <div className="text-[10px] md:text-xs text-slate-400 flex items-center gap-1.5 font-mono">
-                <span className="capitalize">{currentTechnique.target.replace('-', ' ')}</span>
-                <span>·</span>
-                <span className="hidden sm:inline">{currentTechnique.category}</span>
-                <span className="sm:hidden">Offline</span>
+              <div className="text-xs sm:text-sm text-slate-300 flex items-center gap-2 font-mono">
+                <span className="capitalize font-medium text-cyan-200">{currentTechnique.target.replace('-', ' ')}</span>
+                <span className="text-slate-500">·</span>
+                <span className="text-slate-300">{currentTechnique.name}</span>
+                <span className="hidden sm:inline text-slate-500">·</span>
+                <span className="hidden sm:inline text-slate-400">{currentTechnique.category}</span>
               </div>
             </div>
           </div>
 
           {/* Header Action Tools */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 sm:gap-2.5">
             {/* User Profile / Cloud Sync Chip */}
             <UserAuthChip onOpenAuthModal={() => setShowAuthModal(true)} />
 
             <PWAInstallButton compact />
 
-            <button
-              onClick={() => setShowStats(true)}
-              title="Practice Habits Log"
-              className="w-10 h-10 rounded-full bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 flex items-center justify-center active:scale-95 transition"
-            >
-              <Award className="w-4 h-4" />
-            </button>
-
+            {/* Mobile / Tablet Controls & Settings Quick Drawer Toggle */}
             <button
               onClick={() => setShowSettings(true)}
-              title="Experience Settings"
-              className="w-10 h-10 rounded-full bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 flex items-center justify-center active:scale-95 transition"
+              title="Controls & Settings"
+              className="lg:hidden w-10 h-10 rounded-full bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 flex items-center justify-center active:scale-95 transition"
             >
-              <Sliders className="w-4 h-4" />
+              <Sliders className="w-4 h-4 text-cyan-400" />
             </button>
           </div>
         </header>
@@ -803,6 +827,7 @@ function MainApp() {
         stats={userStats}
         onOpenInfoModal={tech => setInfoModalTechnique(tech)}
         onOpenStats={() => setShowStats(true)}
+        onOpenSettings={() => setShowSettings(true)}
       />
 
       {/* Modals & Bottom Drawers */}
@@ -851,7 +876,7 @@ function MainApp() {
         <CycleConfigModal
           technique={currentTechnique}
           currentCycles={sessionTargetCycles}
-          onSetCycles={cycles => setSessionTargetCycles(cycles)}
+          onSetCycles={handleSetCycles}
           onClose={() => setShowCycleConfig(false)}
         />
       )}

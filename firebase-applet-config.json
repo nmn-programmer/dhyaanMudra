@@ -1,12 +1,9 @@
 {
-  "projectId": "gen-lang-client-0270127176",
-  "appId": "1:251128843825:web:4cb8340f0a6366c288cf10",
-  "apiKey": "AIzaSyCvLV02gJkaoa8dJopMwo0f6OD_LMcbwfE",
-  "authDomain": "gen-lang-client-0270127176.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-aetheriabreathwo-c4fd4d66-2061-46e9-b254-0f2f44d45841",
-  "storageBucket": "gen-lang-client-0270127176.firebasestorage.app",
-  "messagingSenderId": "251128843825",
-  "measurementId": "",
-  "oAuthClientId": "251128843825-ru35kj0h4prqpk2g0pgbo1ug7cb4oe3e.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "apiKey": "AIzaSyBxU3XGmKdPgfSpLXsA38gUHZCKe90hcnE",
+  "authDomain": "dhyaan-mudra.firebaseapp.com",
+  "projectId": "dhyaan-mudra",
+  "storageBucket": "dhyaan-mudra.firebasestorage.app",
+  "messagingSenderId": "364188993226",
+  "appId": "1:364188993226:web:84b125dc185b20f842d633",
+  "firestoreDatabaseId": "(default)"
 }

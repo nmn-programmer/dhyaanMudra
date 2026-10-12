@@ -1,6 +1,6 @@
 /**
  * Cloud Synchronization & Data Migration Service
- * Connects Firebase Firestore with Aetheria state and migrates Guest data smoothly
+ * Connects Firebase Firestore with Dhyaan Mudra state and migrates Guest data smoothly
  */
 
 import { 
@@ -103,6 +103,7 @@ export class CloudSyncService {
         totalSessions: localStats.totalSessions,
         currentStreak: localStats.currentStreak,
         lastActiveDate: localStats.lastActiveDate,
+        totalHoldSeconds: localStats.totalHoldSeconds ?? 0,
         updatedAt: serverTimestamp(),
       }, { merge: true });
 
@@ -149,6 +150,7 @@ export class CloudSyncService {
         totalSessions: statsData?.totalSessions ?? sessions.length,
         currentStreak: statsData?.currentStreak ?? 0,
         lastActiveDate: statsData?.lastActiveDate ?? null,
+        totalHoldSeconds: statsData?.totalHoldSeconds ?? 0,
         history: sessions,
       };
 
@@ -183,6 +185,7 @@ export class CloudSyncService {
         totalSessions: updatedStats.totalSessions,
         currentStreak: updatedStats.currentStreak,
         lastActiveDate: updatedStats.lastActiveDate,
+        totalHoldSeconds: updatedStats.totalHoldSeconds ?? 0,
         updatedAt: serverTimestamp(),
       }, { merge: true });
 

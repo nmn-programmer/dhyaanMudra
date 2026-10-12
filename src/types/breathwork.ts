@@ -61,6 +61,12 @@ export interface AppSettings {
   safetyFilter: boolean;
 }
 
+export interface CyclePreferences {
+  techniqueCyclePreferences: Record<string, number>; // techniqueId -> preferred cycles (0 = open flow)
+  customCyclePresets: number[]; // e.g. [4, 8, 12, 16, 24]
+  recentCycleCounts: number[]; // e.g. [8, 4, 12]
+}
+
 export type AuthMode = 'guest' | 'authenticated';
 
 export interface AuthUser {

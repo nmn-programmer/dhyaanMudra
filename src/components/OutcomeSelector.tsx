@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { OutcomeCategory } from '../types/breathwork';
-import { Moon, Heart, Zap, Target, Wind, Sparkles, Activity } from 'lucide-react';
+import { Moon, Heart, Zap, Target, Wind, Sparkles, Activity, ChevronDown, Check } from 'lucide-react';
 
 interface OutcomeSelectorProps {
   selectedOutcome: OutcomeCategory;
@@ -13,42 +13,132 @@ export const OutcomeSelector: React.FC<OutcomeSelectorProps> = ({
   onSelectOutcome,
   countMap,
 }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
   const outcomes: { id: OutcomeCategory; label: string; icon: React.ReactNode; desc: string }[] = [
-    { id: 'all', label: 'All', icon: <Sparkles className="w-3 h-3" />, desc: 'Full breathwork library' },
-    { id: 'sleep', label: 'Deep Sleep', icon: <Moon className="w-3 h-3" />, desc: 'Down-regulate for restorative rest' },
-    { id: 'calm', label: 'Calm Mind', icon: <Wind className="w-3 h-3" />, desc: 'De-escalate acute stress and panic' },
-    { id: 'focus', label: 'Focus & Flow', icon: <Target className="w-3 h-3" />, desc: 'Cognitive poise & mental clarity' },
-    { id: 'coherence', label: 'HRV Coherence', icon: <Heart className="w-3 h-3" />, desc: 'Harmonize cardiovascular rhythm' },
-    { id: 'energy', label: 'Vital Energy', icon: <Zap className="w-3 h-3" />, desc: 'Cellular thermogenesis & alertness' },
-    { id: 'capacity', label: 'Lung Capacity', icon: <Activity className="w-3 h-3" />, desc: 'CO2 tolerance & diaphragm training' },
+    { id: 'all', label: 'All Intentions', icon: <Sparkles className="w-4 h-4 text-cyan-400" />, desc: 'Explore complete breathwork library' },
+    { id: 'calm', label: 'Calm & Nervous System Reset', icon: <Wind className="w-4 h-4 text-teal-400" />, desc: 'De-escalate acute stress, anxiety & overwhelm' },
+    { id: 'sleep', label: 'Deep Sleep & Relaxation', icon: <Moon className="w-4 h-4 text-indigo-400" />, desc: 'Down-regulate parasympathetic tone for rest' },
+    { id: 'focus', label: 'Focus, Poise & Clarity', icon: <Target className="w-4 h-4 text-sky-400" />, desc: 'Cognitive presence, box pacing & flow state' },
+    { id: 'coherence', label: 'HRV & Heart Coherence', icon: <Heart className="w-4 h-4 text-rose-400" />, desc: 'Harmonize cardiovascular rhythm at 5.5s' },
+    { id: 'energy', label: 'Vital Energy & Awakening', icon: <Zap className="w-4 h-4 text-amber-400" />, desc: 'Cellular thermogenesis & morning alertness' },
+    { id: 'capacity', label: 'Lung Capacity & CO2 Tone', icon: <Activity className="w-4 h-4 text-emerald-400" />, desc: 'Hypoxic training & diaphragmatic endurance' },
   ];
 
-  return (
-    <div className="w-full">
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-        {outcomes.map(item => {
-          const isSelected = selectedOutcome === item.id;
-          const count = countMap[item.id] || 0;
+  const currentItem = outcomes.find(o => o.id === selectedOutcome) || outcomes[0];
+  const currentCount = countMap[currentItem.id] || 0;
 
-          return (
-            <button
-              key={item.id}
-              onClick={() => onSelectOutcome(item.id)}
-              className={`shrink-0 flex items-center gap-1.5 py-1.5 px-3 rounded-full text-xs font-medium transition-all active:scale-95 ${
-                isSelected
-                  ? 'bg-cyan-500 text-slate-950 font-semibold shadow-sm shadow-cyan-500/30'
-                  : 'bg-slate-900/80 border border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
-              }`}
-            >
-              <span className="shrink-0">{item.icon}</span>
-              <span>{item.label}</span>
-              <span className={`text-[10px] font-mono px-1 rounded ${isSelected ? 'bg-cyan-600/30 text-slate-950' : 'text-slate-500'}`}>
-                {count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+  // Handle outside click
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+
+    if (isOpen) {
+      document.addEventListener('mousedown', handleOutsideClick);
+      document.addEventListener('keydown', handleKeyDown);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
+
+  return (
+    <div className="relative w-full" ref={containerRef}>
+      {/* Dropdown Trigger Button */}
+      <button
+        type="button"
+        onClick={() => setIsOpen(prev => !prev)}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        className={`w-full flex items-center justify-between p-2.5 sm:p-3 rounded-2xl border transition-all text-left group active:scale-[0.99] ${
+          isOpen
+            ? 'bg-slate-800/95 border-cyan-400/90 shadow-lg shadow-cyan-950/30'
+            : 'bg-slate-900/80 border-slate-800/90 hover:border-slate-700 hover:bg-slate-850'
+        }`}
+      >
+        <div className="flex items-center gap-2.5 min-w-0 pr-1">
+          <div className="w-8 h-8 rounded-xl bg-slate-800/90 border border-slate-700/60 flex items-center justify-center shrink-0">
+            {currentItem.icon}
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs sm:text-sm font-semibold text-white truncate">
+              {currentItem.label}
+            </div>
+            <div className="text-[10px] sm:text-[11px] text-slate-400 truncate">
+              {currentCount} {currentCount === 1 ? 'routine' : 'routines'} available
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-semibold">
+            {currentCount}
+          </span>
+          <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180 text-cyan-400' : 'group-hover:text-slate-200'}`} />
+        </div>
+      </button>
+
+      {/* Dropdown Menu Popover */}
+      {isOpen && (
+        <div className="absolute top-full left-0 right-0 mt-2 z-40 bg-[#0c1018]/95 backdrop-blur-xl border border-slate-700/80 rounded-2xl shadow-2xl p-1.5 space-y-1 animate-in fade-in slide-in-from-top-2 duration-150 max-h-[65vh] overflow-y-auto no-scrollbar">
+          <div className="px-2.5 py-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-400 border-b border-slate-800/80 mb-1 flex items-center justify-between">
+            <span>Filter By Intention</span>
+            <span>{outcomes.length} Categories</span>
+          </div>
+
+          {outcomes.map(item => {
+            const isSelected = selectedOutcome === item.id;
+            const count = countMap[item.id] || 0;
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  onSelectOutcome(item.id);
+                  setIsOpen(false);
+                }}
+                className={`w-full flex items-center justify-between p-2 rounded-xl text-left transition-all ${
+                  isSelected
+                    ? 'bg-slate-800/90 border border-cyan-400/60 text-white shadow-sm'
+                    : 'hover:bg-slate-850/80 border border-transparent text-slate-300 hover:text-white'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${isSelected ? 'bg-cyan-500/20' : 'bg-slate-900/80 border border-slate-800'}`}>
+                    {item.icon}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-medium text-white truncate flex items-center gap-1.5">
+                      <span>{item.label}</span>
+                      {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
+                    </div>
+                    <div className="text-[10px] text-slate-400 line-clamp-1 leading-tight">
+                      {item.desc}
+                    </div>
+                  </div>
+                </div>
+
+                <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full shrink-0 ${
+                  isSelected
+                    ? 'bg-cyan-400 text-slate-950 font-bold'
+                    : 'bg-slate-900 border border-slate-800 text-slate-400'
+                }`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
