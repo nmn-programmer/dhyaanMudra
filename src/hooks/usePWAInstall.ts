@@ -62,10 +62,16 @@ export function usePWAInstall() {
     return false;
   };
 
+  const isSafari = isIOS || (typeof navigator !== 'undefined' && 
+    /safari/.test(navigator.userAgent.toLowerCase()) && 
+    !/chrome|chromium|crios/.test(navigator.userAgent.toLowerCase()));
+
   return {
     isInstallable: !!deferredPrompt,
     isInstalled,
     isIOS,
+    isSafari,
     install,
+    promptInstall: install,
   };
 }

@@ -1,460 +1,422 @@
 import React, { useState } from 'react';
 import { 
-  X, Award, Flame, Clock, Calendar, CheckCircle2, TrendingUp, 
-  Download, Upload, RotateCcw, Sparkles, Sun, Sunset, Moon, 
-  Shield, Zap, Crown, PlusCircle, BarChart3, Activity, Heart,
-  Timer, Lock, Unlock
+  X, Flame, Clock, Award, Activity, Calendar, TrendingUp, Sparkles, 
+  CheckCircle2, Lock, BarChart3, Sun, Sunset, Moon, Timer, PlusCircle
 } from 'lucide-react';
 import { UserStats } from '../types/breathwork';
 import { 
-  getLast14DaysActivity, getLast30DaysDailyMinutes, 
-  calculateSomaticAnalytics, evaluateAchievements, 
-  loadCustomTechniques 
+  ALL_ACHIEVEMENTS, 
+  computeEnhancedAnalytics, 
+  getLast14DaysActivity 
 } from '../utils/storage';
-import { Achievement } from '../types/achievements';
 
 interface StatsDrawerProps {
   stats: UserStats;
   onClose: () => void;
   onRefreshData?: () => void;
+  onOpenPatternStudio?: () => void;
 }
 
 export const StatsDrawer: React.FC<StatsDrawerProps> = ({
   stats,
   onClose,
-  onRefreshData,
+  onRefreshData: _onRefreshData,
+  onOpenPatternStudio,
 }) => {
-  const [activeTab, setActiveTab] = useState<'analytics' | 'achievements' | 'history'>('analytics');
-  const customCount = loadCustomTechniques().length;
+  const [activeTab, setActiveTab] = useState<'overview' | 'achievements' | 'log'>('overview');
 
+  const analytics = computeEnhancedAnalytics(stats);
   const activity14Days = getLast14DaysActivity(stats.history);
-  const activity30Days = getLast30DaysDailyMinutes(stats.history);
-  const analytics = calculateSomaticAnalytics(stats);
-  const achievements = evaluateAchievements(stats, customCount);
+  const unlockedAchievementsList = stats.achievements || stats.unlockedAchievements || [];
 
-  const unlockedCount = achievements.filter(a => a.unlocked).length;
-
-  // Max minutes in last 30 days for bar scaling
-  const maxDayMinutes = Math.max(15, ...activity30Days.map(d => d.minutes));
-
-  const renderAchievementIcon = (iconName: string, unlocked: boolean) => {
-    const iconClass = `w-5 h-5 ${unlocked ? 'text-white' : 'text-slate-500'}`;
-    switch (iconName) {
-      case 'Sparkles': return <Sparkles className={iconClass} />;
-      case 'Flame': return <Flame className={iconClass} />;
-      case 'Zap': return <Zap className={iconClass} />;
-      case 'Crown': return <Crown className={iconClass} />;
-      case 'Clock': return <Clock className={iconClass} />;
-      case 'Award': return <Award className={iconClass} />;
-      case 'Shield': return <Shield className={iconClass} />;
-      case 'Moon': return <Moon className={iconClass} />;
-      case 'PlusCircle': return <PlusCircle className={iconClass} />;
-      default: return <Award className={iconClass} />;
-    }
-  };
-
-  const getTierBadge = (tier: string) => {
-    switch (tier) {
-      case 'gold':
-        return 'bg-amber-500/20 text-amber-300 border-amber-500/40';
-      case 'silver':
-        return 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40';
-      case 'diamond':
-        return 'bg-purple-500/20 text-purple-300 border-purple-500/40';
-      default:
-        return 'bg-slate-700/40 text-slate-300 border-slate-700';
-    }
+  // Formatter for minutes
+  const formatTime = (mins: number) => {
+    if (mins < 60) return `${Math.round(mins)}m`;
+    const hrs = Math.floor(mins / 60);
+    const m = Math.round(mins % 60);
+    return `${hrs}h ${m}m`;
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-xl p-0 sm:p-4 animate-in fade-in duration-200">
+    <div 
+      className="fixed inset-0 z-50 flex justify-end bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+      onClick={onClose}
+    >
       <div 
-        className="w-full sm:max-w-xl md:max-w-2xl lg:max-w-3xl max-h-[92vh] sm:max-h-[88vh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[#0a0d14] border border-slate-800 text-slate-200 shadow-2xl p-5 sm:p-7 relative flex flex-col"
+        className="w-full max-w-lg h-full bg-[#08150f] border-l border-emerald-950 text-slate-200 p-5 sm:p-7 flex flex-col justify-between overflow-y-auto no-scrollbar shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
-        {/* Header bar */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-800/80 mb-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500/20 to-cyan-500/20 border border-slate-700/80 flex items-center justify-center text-amber-300 shadow-inner">
-              <Award className="w-5 h-5 text-amber-400" />
-            </div>
-            <div>
-              <h2 className="text-lg sm:text-xl md:text-2xl font-serif-display font-semibold text-white">
-                Somatic Telemetry &amp; Mastery
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-400">
-                Biological respiration telemetry, habits &amp; unlockable milestones
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={onClose}
-            className="p-2.5 rounded-full bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Top 4 Core Metrics Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
-          <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-3 text-center">
-            <div className="flex items-center justify-center gap-1.5 text-amber-400 mb-1">
-              <Flame className="w-4 h-4 fill-amber-400" />
-              <span className="font-mono font-bold text-lg sm:text-xl text-white">{stats.currentStreak}</span>
-            </div>
-            <div className="text-[10px] sm:text-xs font-mono text-slate-400 uppercase tracking-wider">Day Streak</div>
-          </div>
-
-          <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-3 text-center">
-            <div className="flex items-center justify-center gap-1.5 text-cyan-400 mb-1">
-              <Clock className="w-4 h-4" />
-              <span className="font-mono font-bold text-lg sm:text-xl text-white">{Math.round(stats.totalMinutes)}</span>
-            </div>
-            <div className="text-[10px] sm:text-xs font-mono text-slate-400 uppercase tracking-wider">Mindful Min</div>
-          </div>
-
-          <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-3 text-center">
-            <div className="flex items-center justify-center gap-1.5 text-indigo-400 mb-1">
-              <Activity className="w-4 h-4" />
-              <span className="font-mono font-bold text-lg sm:text-xl text-white">{stats.totalSessions}</span>
-            </div>
-            <div className="text-[10px] sm:text-xs font-mono text-slate-400 uppercase tracking-wider">Sessions</div>
-          </div>
-
-          <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-3 text-center">
-            <div className="flex items-center justify-center gap-1.5 text-emerald-400 mb-1">
-              <Timer className="w-4 h-4" />
-              <span className="font-mono font-bold text-lg sm:text-xl text-white">{analytics.avgHoldSeconds}s</span>
-            </div>
-            <div className="text-[10px] sm:text-xs font-mono text-slate-400 uppercase tracking-wider">Avg Hold</div>
-          </div>
-        </div>
-
-        {/* Tab Navigation */}
-        <div className="flex rounded-2xl bg-slate-950 p-1 mb-5 border border-slate-800/80">
-          <button
-            type="button"
-            onClick={() => setActiveTab('analytics')}
-            className={`flex-1 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition ${
-              activeTab === 'analytics'
-                ? 'bg-slate-800 text-white font-semibold shadow-md'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-400" />
-            <span>Telemetry &amp; Graphs</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('achievements')}
-            className={`flex-1 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition ${
-              activeTab === 'achievements'
-                ? 'bg-slate-800 text-white font-semibold shadow-md'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
-            <span>Achievements ({unlockedCount}/{achievements.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('history')}
-            className={`flex-1 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition ${
-              activeTab === 'history'
-                ? 'bg-slate-800 text-white font-semibold shadow-md'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-400" />
-            <span>Practice Log</span>
-          </button>
-        </div>
-
-        {/* TAB 1: TELEMETRY & DATA VISUALIZERS */}
-        {activeTab === 'analytics' && (
-          <div className="space-y-6">
-            {/* 30-Day Mindful Volume Interactive Bar Chart */}
-            <div className="bg-slate-950/80 border border-slate-800/90 rounded-2xl p-4 sm:p-5">
-              <div className="flex items-center justify-between mb-3">
-                <div>
-                  <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4 text-cyan-400" />
-                    <span>30-Day Mindful Volume</span>
-                  </h3>
-                  <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5">Daily practice minutes over the last month</p>
-                </div>
-                <span className="text-xs font-mono text-cyan-300">
-                  Peak: {maxDayMinutes}m
-                </span>
+        <div className="space-y-6">
+          {/* Header */}
+          <div className="flex items-center justify-between pb-4 border-b border-emerald-950">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 flex items-center justify-center text-emerald-400">
+                <BarChart3 className="w-5 h-5" />
               </div>
-
-              {/* Bar Chart */}
-              <div className="h-32 sm:h-40 flex items-end gap-1 sm:gap-1.5 pt-4 pb-2 px-1 border-b border-slate-800">
-                {activity30Days.map((d, idx) => {
-                  const heightPct = Math.max(4, (d.minutes / maxDayMinutes) * 100);
-                  const isToday = idx === activity30Days.length - 1;
-                  return (
-                    <div
-                      key={idx}
-                      className="flex-1 flex flex-col items-center group relative h-full justify-end"
-                    >
-                      {/* Tooltip */}
-                      <div className="absolute -top-9 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none bg-slate-900 border border-slate-700 text-[10px] font-mono py-1 px-2 rounded-lg whitespace-nowrap shadow-xl z-20">
-                        {d.shortDate}: {d.minutes}m ({d.sessions}s)
-                      </div>
-
-                      {/* Bar Pillar */}
-                      <div
-                        style={{ height: `${heightPct}%` }}
-                        className={`w-full rounded-t-sm transition-all duration-300 group-hover:opacity-100 ${
-                          d.minutes > 0
-                            ? (isToday ? 'bg-cyan-300 shadow-sm shadow-cyan-400/50' : 'bg-cyan-500/80')
-                            : 'bg-slate-800/40 opacity-40'
-                        }`}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Axis dates */}
-              <div className="flex justify-between text-[10px] font-mono text-slate-500 mt-1.5 px-1">
-                <span>30 Days Ago</span>
-                <span>15 Days</span>
-                <span className="text-cyan-400">Today</span>
-              </div>
-            </div>
-
-            {/* Deep Respiration Biometrics Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
-                <div className="text-[11px] sm:text-xs font-mono text-slate-400 uppercase mb-1">
-                  Avg Breath Cycle
-                </div>
-                <div className="text-xl sm:text-2xl font-mono font-bold text-white mb-1">
-                  {analytics.avgCycleSeconds}s
-                </div>
-                <p className="text-[10px] text-slate-400">Paced respiratory wave rate</p>
-              </div>
-
-              <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
-                <div className="text-[11px] sm:text-xs font-mono text-slate-400 uppercase mb-1">
-                  Cumulative Retention
-                </div>
-                <div className="text-xl sm:text-2xl font-mono font-bold text-indigo-300 mb-1">
-                  {Math.round(analytics.totalHoldSeconds)}s
-                </div>
-                <p className="text-[10px] text-slate-400">Total conscious breath-hold time</p>
-              </div>
-
-              <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
-                <div className="text-[11px] sm:text-xs font-mono text-slate-400 uppercase mb-1">
-                  Weekly Rhythm
-                </div>
-                <div className="text-xl sm:text-2xl font-mono font-bold text-cyan-300 mb-1">
-                  {analytics.weeklySessions}
-                </div>
-                <p className="text-[10px] text-slate-400">Avg sessions per 7-day cycle</p>
-              </div>
-            </div>
-
-            {/* Circadian Time-of-Day Distribution */}
-            <div className="bg-slate-950/80 border border-slate-800/90 rounded-2xl p-4 sm:p-5">
-              <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-300 mb-1 flex items-center gap-2">
-                <Sun className="w-4 h-4 text-amber-400" />
-                <span>Circadian Practice Distribution</span>
-              </h3>
-              <p className="text-[11px] sm:text-xs text-slate-400 mb-4">
-                When you engage with your autonomic regulation
-              </p>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {[
-                  { label: 'Dawn (6-12h)', icon: <Sun className="w-3.5 h-3.5 text-amber-400" />, data: analytics.circadian.morning },
-                  { label: 'Afternoon (12-18h)', icon: <Sun className="w-3.5 h-3.5 text-orange-400" />, data: analytics.circadian.afternoon },
-                  { label: 'Evening (18-22h)', icon: <Sunset className="w-3.5 h-3.5 text-indigo-400" />, data: analytics.circadian.evening },
-                  { label: 'Night (22-6h)', icon: <Moon className="w-3.5 h-3.5 text-cyan-400" />, data: analytics.circadian.night },
-                ].map((c, i) => (
-                  <div key={i} className="bg-slate-900/70 border border-slate-800 rounded-xl p-3">
-                    <div className="flex items-center justify-between text-xs mb-1.5">
-                      <span className="flex items-center gap-1 text-slate-300 text-[11px]">{c.icon} {c.label.split(' ')[0]}</span>
-                      <span className="font-mono font-semibold text-white">{c.data.pct}%</span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden mb-1">
-                      <div style={{ width: `${c.data.pct}%` }} className="h-full bg-gradient-to-r from-cyan-400 to-indigo-500 rounded-full" />
-                    </div>
-                    <span className="text-[10px] font-mono text-slate-400">{c.data.count} sessions</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* 14-Day Dot Grid */}
-            <div className="bg-slate-900/50 border border-slate-800/80 rounded-2xl p-4">
-              <div className="text-[11px] sm:text-xs font-mono text-slate-400 uppercase tracking-wider mb-2">
-                14-Day Consistency Track
-              </div>
-              <div className="grid grid-cols-7 sm:grid-cols-14 gap-1.5">
-                {activity14Days.map((item, idx) => {
-                  let dotBg = 'bg-slate-950 border-slate-800 text-slate-600';
-                  if (item.count === 1) dotBg = 'bg-cyan-500/30 border-cyan-400/50 text-cyan-200';
-                  else if (item.count >= 2) dotBg = 'bg-cyan-400 border-cyan-300 text-slate-950 font-bold shadow-md shadow-cyan-500/30';
-
-                  return (
-                    <div
-                      key={idx}
-                      title={`${item.date}: ${item.count} sessions, ${item.minutes}m`}
-                      className={`h-9 rounded-xl border flex flex-col items-center justify-center text-[10px] font-mono transition-transform hover:scale-105 ${dotBg}`}
-                    >
-                      <span className="text-[9px] opacity-70">{item.dayLabel}</span>
-                      <span>{item.count > 0 ? `${item.minutes}m` : '·'}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: SOMATIC ACHIEVEMENTS & MILESTONES */}
-        {activeTab === 'achievements' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800">
               <div>
-                <h3 className="text-xs sm:text-sm font-semibold text-white">Somatic Mastery Badges</h3>
-                <p className="text-[11px] sm:text-xs text-slate-400">Unlock neuro-respiratory milestones as you practice</p>
-              </div>
-              <div className="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-xs font-bold">
-                {unlockedCount} / {achievements.length} Unlocked
+                <h2 className="text-lg font-semibold text-white">Somatic Telemetry</h2>
+                <p className="text-xs text-slate-400 font-mono">Habits, streaks &amp; clinical milestones</p>
               </div>
             </div>
+            <button 
+              onClick={onClose}
+              className="p-2 rounded-full bg-[#0d2217] text-slate-400 hover:text-white transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {achievements.map(ach => {
-                const progressPct = Math.min(100, Math.round((ach.currentValue / ach.targetValue) * 100));
-                const tierClass = getTierBadge(ach.tier);
+          {/* Quick Metrics Bar */}
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="bg-[#0a1a12]/80 border border-emerald-950/80 rounded-2xl p-3 text-center">
+              <div className="flex items-center justify-center gap-1 text-amber-400 mb-1">
+                <Flame className="w-4 h-4 fill-amber-400" />
+                <span className="font-mono font-bold text-lg text-white">{stats.currentStreak}</span>
+              </div>
+              <div className="text-[10px] text-slate-400 font-mono uppercase tracking-wider">Day Streak</div>
+            </div>
 
-                return (
-                  <div
-                    key={ach.id}
-                    className={`rounded-2xl border p-4 flex flex-col justify-between transition-all ${
-                      ach.unlocked
-                        ? 'bg-slate-900/90 border-slate-700 shadow-lg shadow-cyan-950/20'
-                        : 'bg-slate-950/50 border-slate-800/60 opacity-60'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shadow-inner ${
-                          ach.unlocked 
-                            ? 'bg-gradient-to-tr from-cyan-500 to-indigo-500 shadow-cyan-500/30' 
-                            : 'bg-slate-800 border border-slate-700'
-                        }`}>
-                          {renderAchievementIcon(ach.icon, ach.unlocked)}
+            <div className="bg-[#0a1a12]/80 border border-emerald-950/80 rounded-2xl p-3 text-center">
+              <div className="flex items-center justify-center gap-1 text-emerald-400 mb-1">
+                <Clock className="w-4 h-4" />
+                <span className="font-mono font-bold text-lg text-white">{formatTime(stats.totalMinutes)}</span>
+              </div>
+              <div className="text-[10px] text-slate-400 font-mono uppercase tracking-wider">Mindful Time</div>
+            </div>
+
+            <div className="bg-[#0a1a12]/80 border border-emerald-950/80 rounded-2xl p-3 text-center">
+              <div className="flex items-center justify-center gap-1 text-teal-400 mb-1">
+                <Activity className="w-4 h-4" />
+                <span className="font-mono font-bold text-lg text-white">{stats.totalSessions}</span>
+              </div>
+              <div className="text-[10px] text-slate-400 font-mono uppercase tracking-wider">Sessions</div>
+            </div>
+          </div>
+
+          {/* Tab Navigation */}
+          <div className="flex rounded-2xl bg-[#06120c] p-1 border border-emerald-950">
+            <button
+              onClick={() => setActiveTab('overview')}
+              className={`flex-1 py-2 rounded-xl text-xs font-medium transition text-center ${
+                activeTab === 'overview'
+                  ? 'bg-emerald-950/80 text-white font-semibold shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Analytics
+            </button>
+            <button
+              onClick={() => setActiveTab('achievements')}
+              className={`flex-1 py-2 rounded-xl text-xs font-medium transition text-center ${
+                activeTab === 'achievements'
+                  ? 'bg-emerald-950/80 text-white font-semibold shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Milestones ({unlockedAchievementsList.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('log')}
+              className={`flex-1 py-2 rounded-xl text-xs font-medium transition text-center ${
+                activeTab === 'log'
+                  ? 'bg-emerald-950/80 text-white font-semibold shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Recent History
+            </button>
+          </div>
+
+          {/* TAB 1: ADVANCED ANALYTICS OVERVIEW */}
+          {activeTab === 'overview' && (
+            <div className="space-y-4">
+              {/* 30-Day Activity Bar Chart */}
+              <div className="bg-[#0a1a12]/80 border border-emerald-950/90 rounded-2xl p-4 sm:p-5">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-mono uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                    <Calendar className="w-4 h-4 text-emerald-400" />
+                    30-Day Practice Frequency
+                  </span>
+                  <span className="text-[11px] font-mono text-emerald-300">
+                    {analytics.monthlyMinutes}m this month
+                  </span>
+                </div>
+
+                <div className="h-24 flex items-end gap-1 pt-4 pb-2 px-1 border-b border-emerald-950">
+                  {analytics.rolling30Days.map((d: { date: string; shortDate: string; minutes: number; sessions: number }, i: number) => {
+                    const maxVal = Math.max(1, ...analytics.rolling30Days.map((x: { minutes: number }) => x.minutes));
+                    const heightPct = Math.max(8, (d.minutes / maxVal) * 100);
+                    const isToday = i === analytics.rolling30Days.length - 1;
+
+                    return (
+                      <div
+                        key={d.date}
+                        className="flex-1 flex flex-col items-center group relative h-full justify-end"
+                      >
+                        {/* Hover Tooltip */}
+                        <div className="absolute -top-9 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none bg-[#0d261a] border border-emerald-800 text-[10px] font-mono py-1 px-2 rounded-lg whitespace-nowrap shadow-xl z-20 text-slate-200">
+                          {d.date}: {d.minutes}m ({d.sessions} sessions)
                         </div>
 
-                        <span className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border ${tierClass}`}>
-                          {ach.tier}
-                        </span>
-                      </div>
-
-                      <h4 className="text-xs sm:text-sm font-semibold text-white mb-0.5">
-                        {ach.title}
-                      </h4>
-                      <p className="text-[11px] font-medium text-cyan-300 mb-1">
-                        {ach.subtitle}
-                      </p>
-                      <p className="text-[10px] sm:text-[11px] text-slate-400 leading-relaxed">
-                        {ach.description}
-                      </p>
-                    </div>
-
-                    <div className="mt-3 pt-2.5 border-t border-slate-800/60">
-                      <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 mb-1">
-                        <span>Progress</span>
-                        <span className={ach.unlocked ? 'text-emerald-400 font-bold' : 'text-slate-300'}>
-                          {ach.currentValue} / {ach.targetValue} {ach.unit}
-                        </span>
-                      </div>
-                      <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
                         <div
-                          style={{ width: `${progressPct}%` }}
-                          className={`h-full rounded-full transition-all duration-500 ${
-                            ach.unlocked ? 'bg-emerald-400 shadow-sm shadow-emerald-400/50' : 'bg-cyan-500'
+                          style={{ height: d.sessions > 0 ? `${heightPct}%` : '4px' }}
+                          className={`w-full rounded-t transition-all ${
+                            d.sessions > 0
+                              ? (isToday ? 'bg-emerald-400 shadow-sm shadow-emerald-500/50' : 'bg-emerald-600/80')
+                              : 'bg-emerald-950/40 opacity-40'
                           }`}
                         />
                       </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: PRACTICE LOG & HISTORY */}
-        {activeTab === 'history' && (
-          <div className="space-y-3">
-            <div className="text-xs font-mono text-slate-400 uppercase px-1">
-              Recorded Sessions ({stats.history.length})
-            </div>
-
-            {stats.history.length === 0 ? (
-              <div className="py-12 text-center text-slate-500 text-xs sm:text-sm">
-                No recorded sessions yet. Begin a breathing routine to start logging!
+                    );
+                  })}
+                </div>
+                <div className="flex justify-between text-[10px] font-mono text-slate-500 mt-2 px-1">
+                  <span>30 days ago</span>
+                  <span>15 days ago</span>
+                  <span className="text-emerald-400">Today</span>
+                </div>
               </div>
-            ) : (
-              <div className="space-y-2 max-h-[50vh] overflow-y-auto no-scrollbar pr-1">
-                {stats.history.map((record, index) => {
-                  const date = new Date(record.timestamp || Date.now());
-                  const formattedDate = date.toLocaleDateString(undefined, {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                  });
-                  const formattedTime = date.toLocaleTimeString(undefined, {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  });
-                  const durationMins = Math.round(record.durationSeconds / 60);
+
+              {/* 3 Analytics Cards */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="bg-[#0a1a12]/60 border border-emerald-950 rounded-2xl p-4">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1.5">
+                    <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
+                    Retention Rate
+                  </div>
+                  <div className="text-xl sm:text-2xl font-mono font-bold text-white mb-1">
+                    {analytics.completionRate}%
+                  </div>
+                  <p className="text-[11px] text-slate-400">Sessions finished completely</p>
+                </div>
+
+                <div className="bg-[#0a1a12]/60 border border-emerald-950 rounded-2xl p-4">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1.5">
+                    <Timer className="w-3.5 h-3.5 text-emerald-400" />
+                    Total Breath Retention
+                  </div>
+                  <div className="text-xl sm:text-2xl font-mono font-bold text-emerald-300 mb-1">
+                    {formatTime(analytics.totalHoldMinutes)}
+                  </div>
+                  <p className="text-[11px] text-slate-400">Diaphragmatic pauses</p>
+                </div>
+
+                <div className="bg-[#0a1a12]/60 border border-emerald-950 rounded-2xl p-4 col-span-2">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-teal-400" />
+                    Most Practiced Flow
+                  </div>
+                  <div className="text-base sm:text-lg font-semibold text-white mb-0.5">
+                    {analytics.topTechnique.name}
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    {analytics.topTechnique.count} completed sessions ({formatTime(analytics.topTechnique.minutes)})
+                  </p>
+                </div>
+              </div>
+
+              {/* Circadian Cadence breakdown */}
+              <div className="bg-[#0a1a12]/80 border border-emerald-950/90 rounded-2xl p-4 sm:p-5">
+                <span className="text-xs font-mono uppercase tracking-wider text-slate-300 flex items-center gap-1.5 mb-3">
+                  <Clock className="w-4 h-4 text-emerald-400" />
+                  Circadian Practice Distribution
+                </span>
+
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { label: 'Morning (6-12h)', icon: <Sun className="w-3.5 h-3.5 text-amber-400" />, data: analytics.circadian.morning },
+                    { label: 'Afternoon (12-18h)', icon: <Sun className="w-3.5 h-3.5 text-teal-400" />, data: analytics.circadian.afternoon },
+                    { label: 'Evening (18-22h)', icon: <Sunset className="w-3.5 h-3.5 text-emerald-400" />, data: analytics.circadian.evening },
+                  ].map((c, i) => (
+                    <div key={i} className="bg-[#0d261a]/80 border border-emerald-950 rounded-xl p-3">
+                      <div className="flex items-center gap-1.5 text-slate-300 text-xs mb-1">
+                        {c.icon}
+                        <span className="font-semibold">{c.data.count}</span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-emerald-950/80 overflow-hidden mb-1">
+                        <div style={{ width: `${c.data.pct}%` }} className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full" />
+                      </div>
+                      <div className="text-[10px] text-slate-400 font-mono">{c.data.pct}%</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 14-Day Consistency Track */}
+              <div className="bg-[#0a1a12]/50 border border-emerald-950/80 rounded-2xl p-4">
+                <span className="text-xs font-mono uppercase tracking-wider text-slate-300 block mb-2.5">
+                  14-Day Consistency Matrix
+                </span>
+                <div className="grid grid-cols-7 gap-1.5">
+                  {activity14Days.map((item, idx) => {
+                    let dotBg = 'bg-[#0d261a] border-emerald-950 text-slate-600';
+                    if (item.count === 1) dotBg = 'bg-emerald-500/30 border-emerald-400/50 text-emerald-200';
+                    else if (item.count >= 2) dotBg = 'bg-emerald-600 border-emerald-300 text-white font-bold shadow-md shadow-emerald-950/40';
+
+                    return (
+                      <div
+                        key={idx}
+                        title={`${item.date}: ${item.count} sessions, ${item.minutes}m`}
+                        className={`h-9 rounded-xl border flex flex-col items-center justify-center text-xs font-mono transition-transform hover:scale-105 ${dotBg}`}
+                      >
+                        <span className="text-[9px] opacity-70">{item.date.split('-')[2]}</span>
+                        {item.count > 0 && <span className="text-[10px] font-bold">{item.count}</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: CLINICAL ACHIEVEMENTS & MILESTONES */}
+          {activeTab === 'achievements' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#06120c] border border-emerald-950">
+                <div className="text-xs text-slate-300">
+                  <span className="font-semibold text-white">Practitioner Mastery: </span>
+                  <span>{unlockedAchievementsList.length} of {ALL_ACHIEVEMENTS.length} unlocked</span>
+                </div>
+                <div className="text-xs font-mono text-emerald-300 font-bold">
+                  {Math.round((unlockedAchievementsList.length / ALL_ACHIEVEMENTS.length) * 100)}%
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {ALL_ACHIEVEMENTS.map((ach: { id: string; title: string; clinicalMeaning: string; desc: string; icon: string; calcProgress: (stats: UserStats) => number }) => {
+                  const unlocked = unlockedAchievementsList.includes(ach.id);
+                  const progressPct = ach.calcProgress(stats);
 
                   return (
                     <div
-                      key={record.id || index}
-                      className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/70 border border-slate-800 flex items-center justify-between hover:border-slate-700 transition"
+                      key={ach.id}
+                      className={`p-3.5 rounded-2xl border transition-all ${
+                        unlocked
+                          ? 'bg-[#0a1a12]/90 border-emerald-900/80 shadow-lg shadow-emerald-950/20'
+                          : 'bg-[#07130d]/50 border-emerald-950/60 opacity-60'
+                      }`}
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-300 flex items-center justify-center font-mono text-xs font-bold">
-                          {record.completedCycles}c
+                      <div className="flex items-start gap-3">
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 ${
+                          unlocked 
+                            ? 'bg-gradient-to-tr from-emerald-600 to-teal-700 shadow-emerald-950/40' 
+                            : 'bg-[#0d261a] border border-emerald-950'
+                        }`}>
+                          {unlocked ? ach.icon : <Lock className="w-4 h-4 text-slate-500" />}
                         </div>
-                        <div>
-                          <div className="text-xs sm:text-sm font-semibold text-white">
-                            {record.techniqueName}
-                          </div>
-                          <div className="text-[10px] font-mono text-slate-400">
-                            {formattedDate} · {formattedTime}
-                          </div>
-                        </div>
-                      </div>
 
-                      <div className="text-right">
-                        <div className="text-xs sm:text-sm font-mono font-bold text-cyan-300">
-                          {durationMins > 0 ? `${durationMins} min` : `${record.durationSeconds}s`}
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-mono">
-                          {record.holdSeconds ? `${record.holdSeconds}s hold` : 'Completed'}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-xs sm:text-sm font-semibold text-white truncate">
+                              {ach.title}
+                            </h4>
+                            {unlocked && (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                            )}
+                          </div>
+                          <p className="text-[11px] font-medium text-emerald-300 mb-1">
+                            {ach.clinicalMeaning}
+                          </p>
+                          <p className="text-xs text-slate-400 leading-relaxed">
+                            {ach.desc}
+                          </p>
+
+                          {!unlocked && (
+                            <div className="mt-3 pt-2.5 border-t border-emerald-950/60">
+                              <div className="flex justify-between text-[10px] font-mono text-slate-400 mb-1">
+                                <span>Progress</span>
+                                <span>{progressPct}%</span>
+                              </div>
+                              <div className="w-full h-1.5 rounded-full bg-emerald-950/80 overflow-hidden">
+                                <div
+                                  style={{ width: `${progressPct}%` }}
+                                  className={`h-full rounded-full transition-all ${
+                                    unlocked ? 'bg-emerald-400 shadow-sm shadow-emerald-400/50' : 'bg-emerald-500'
+                                  }`}
+                                />
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
                   );
                 })}
               </div>
-            )}
-          </div>
-        )}
+            </div>
+          )}
+
+          {/* TAB 3: RECENT SESSION HISTORY LOG */}
+          {activeTab === 'log' && (
+            <div className="space-y-3">
+              <div className="text-xs font-mono uppercase tracking-wider text-slate-400 mb-1 flex items-center justify-between">
+                <span>Recent Completed Sessions</span>
+                <span>{stats.history?.length || 0} total</span>
+              </div>
+
+              {(!stats.history || stats.history.length === 0) ? (
+                <div className="p-8 text-center bg-[#0a1a12]/40 rounded-2xl border border-emerald-950">
+                  <p className="text-xs text-slate-400">No practice sessions recorded yet.</p>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Complete your first breathwork cycle to start your telemetry streak!
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {stats.history.slice(0, 30).map((record, i) => {
+                    const d = new Date(record.completedAt || record.timestamp || record.date);
+                    const dateStr = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+                    const timeStr = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+
+                    return (
+                      <div
+                        key={i}
+                        className="p-3 sm:p-3.5 rounded-2xl bg-[#0a1a12]/70 border border-emerald-950 flex items-center justify-between hover:border-emerald-800 transition"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 flex items-center justify-center font-mono text-xs font-bold">
+                            {record.completedCycles ?? record.cyclesCompleted ?? 0}c
+                          </div>
+                          <div>
+                            <div className="text-xs sm:text-sm font-semibold text-white">
+                              {record.techniqueName}
+                            </div>
+                            <div className="text-[10px] text-slate-400 font-mono">
+                              {dateStr} at {timeStr}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="text-right">
+                          <div className="text-xs sm:text-sm font-mono font-bold text-emerald-300">
+                            {Math.round(record.durationSeconds / 60)}m {record.durationSeconds % 60}s
+                          </div>
+                          {(record.holdSeconds ?? 0) > 0 && (
+                            <div className="text-[10px] font-mono text-slate-400">
+                              {record.holdSeconds}s hold
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="pt-4 border-t border-emerald-950/60 flex items-center justify-between text-xs text-slate-500 font-mono">
+          <span>Local IndexedDB &amp; Cloud Sync</span>
+          <button
+            onClick={onOpenPatternStudio}
+            className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1 transition"
+          >
+            <PlusCircle className="w-3.5 h-3.5" />
+            <span>Create Custom Routine</span>
+          </button>
+        </div>
       </div>
     </div>
   );

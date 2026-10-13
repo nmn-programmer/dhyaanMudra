@@ -1,394 +1,367 @@
 import React, { useState, useEffect } from 'react';
-import { X, Plus, Minus, Save, Sparkles, AlertCircle, Play, Trash2 } from 'lucide-react';
-import { Technique, NervousSystemTarget, BreathPhaseStep } from '../types/breathwork';
+import { 
+  X, Plus, Minus, Save, Play, RotateCcw, Sparkles, Sliders, Trash2 
+} from 'lucide-react';
+import { 
+  Technique, BreathPhaseStep, BreathPhaseType, NervousSystemTarget 
+} from '../types/breathwork';
+import { saveCustomTechniques, loadCustomTechniques } from '../utils/storage';
 
 interface CustomPatternStudioProps {
+  isOpen?: boolean;
   onClose: () => void;
-  onSavePattern: (tech: Technique) => void;
-  existingCustoms: Technique[];
-  onDeletePattern: (id: string) => void;
+  onSavePattern?: (tech: Technique) => void;
+  onSaveTechnique?: (tech: Technique) => void;
+  onSelectAndStart?: (tech: Technique) => void;
+  existingCustoms?: Technique[];
+  onDeletePattern?: (id: string) => void;
 }
 
 export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
+  isOpen = true,
   onClose,
   onSavePattern,
+  onSaveTechnique,
+  onSelectAndStart,
   existingCustoms,
   onDeletePattern,
 }) => {
   const [name, setName] = useState('');
+  const [subtitle, setSubtitle] = useState('');
   const [target, setTarget] = useState<NervousSystemTarget>('coherence');
-  const [inhale, setInhale] = useState<number>(4);
-  const [holdIn, setHoldIn] = useState<number>(4);
-  const [exhale, setExhale] = useState<number>(4);
-  const [holdOut, setHoldOut] = useState<number>(0);
-  const [cycles, setCycles] = useState<number>(6);
+  const [defaultCycles, setDefaultCycles] = useState(6);
+  
+  // Custom step list
+  const [steps, setSteps] = useState<BreathPhaseStep[]>([
+    { type: 'inhale', duration: 4, label: 'Inhale', subLabel: 'Breathe in through nose' },
+    { type: 'hold-in', duration: 4, label: 'Hold', subLabel: 'Suspension at full volume' },
+    { type: 'exhale', duration: 4, label: 'Exhale', subLabel: 'Slow release through lips' },
+    { type: 'hold-out', duration: 4, label: 'Pause', subLabel: 'Empty lung stillness' },
+  ]);
 
-  // Live mini preview state
-  const [previewPhase, setPreviewPhase] = useState<'inhale' | 'hold-in' | 'exhale' | 'hold-out'>('inhale');
-  const [previewProgress, setPreviewProgress] = useState(0);
+  const [savedCustomList, setSavedCustomList] = useState<Technique[]>([]);
 
-  // Total cycle calculation
-  const totalDuration = inhale + holdIn + exhale + holdOut;
-
-  // Live preview animation loop
   useEffect(() => {
-    let currentPhaseIdx = 0;
-    const allPhases: { type: 'inhale' | 'hold-in' | 'exhale' | 'hold-out'; dur: number }[] = [
-      { type: 'inhale', dur: inhale },
-      { type: 'hold-in', dur: holdIn },
-      { type: 'exhale', dur: exhale },
-      { type: 'hold-out', dur: holdOut },
-    ];
-    const phases = allPhases.filter(p => p.dur > 0);
+    if (existingCustoms) {
+      setSavedCustomList(existingCustoms);
+    } else {
+      setSavedCustomList(loadCustomTechniques());
+    }
+  }, [existingCustoms]);
 
-    if (phases.length === 0) return;
+  if (!isOpen) return null;
 
-    let phaseStartTime = performance.now();
-    let animId: number;
+  const totalCycleSeconds = steps.reduce((acc, s) => acc + s.duration, 0);
 
-    const tick = (now: number) => {
-      const current = phases[currentPhaseIdx];
-      const elapsed = (now - phaseStartTime) / 1000;
-      const progress = Math.min(1, elapsed / current.dur);
+  const handleUpdateDuration = (index: number, delta: number) => {
+    setSteps(prev => {
+      const next = [...prev];
+      const cur = next[index];
+      const updated = Math.max(1, Math.min(30, cur.duration + delta));
+      next[index] = { ...cur, duration: updated };
+      return next;
+    });
+  };
 
-      setPreviewPhase(current.type);
-      setPreviewProgress(progress);
+  const handleUpdateLabel = (index: number, label: string) => {
+    setSteps(prev => {
+      const next = [...prev];
+      next[index] = { ...next[index], label };
+      return next;
+    });
+  };
 
-      if (elapsed >= current.dur) {
-        currentPhaseIdx = (currentPhaseIdx + 1) % phases.length;
-        phaseStartTime = now;
-      }
-      animId = requestAnimationFrame(tick);
-    };
+  const handleAddHoldOut = () => {
+    if (steps.some(s => s.type === 'hold-out')) return;
+    setSteps(prev => [
+      ...prev,
+      { type: 'hold-out', duration: 4, label: 'Pause Empty', subLabel: 'Rest between breaths' }
+    ]);
+  };
 
-    animId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(animId);
-  }, [inhale, holdIn, exhale, holdOut]);
+  const handleRemoveStep = (index: number) => {
+    if (steps.length <= 2) return; // Keep at least inhale + exhale
+    setSteps(prev => prev.filter((_, i) => i !== index));
+  };
 
-  const handleSave = () => {
-    const trimmed = name.trim() || 'My Breath Rhythm';
-    const steps: BreathPhaseStep[] = [];
-
-    if (inhale > 0) steps.push({ type: 'inhale', label: 'Inhale', subLabel: 'Breathe in deep', duration: inhale });
-    if (holdIn > 0) steps.push({ type: 'hold-in', label: 'Hold Breath', subLabel: 'Retain gently', duration: holdIn });
-    if (exhale > 0) steps.push({ type: 'exhale', label: 'Exhale', subLabel: 'Release fully', duration: exhale });
-    if (holdOut > 0) steps.push({ type: 'hold-out', label: 'Hold Empty', subLabel: 'Rest in stillness', duration: holdOut });
-
-    const targetOutcomes = target === 'down-regulation' 
-      ? ['sleep' as const, 'calm' as const] 
-      : target === 'energy' 
-      ? ['energy' as const, 'focus' as const] 
-      : ['coherence' as const, 'focus' as const];
-
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = name.trim() || 'My Custom Rhythm';
     const newTechnique: Technique = {
-      id: 'custom_' + Date.now(),
-      name: trimmed,
-      subtitle: `Custom ${inhale}-${holdIn}-${exhale}-${holdOut} Pattern`,
+      id: `custom-${Date.now()}`,
+      name: cleanName,
+      subtitle: subtitle.trim() || 'Personal calibrated protocol',
+      description: subtitle.trim() || 'Personal calibrated breathwork protocol',
+      category: 'custom',
       target,
-      outcomes: targetOutcomes,
-      category: 'Custom Studio',
-      intensity: holdIn > 15 || holdOut > 12 ? 'intense' : 'gentle',
-      description: `User-crafted breath rhythm consisting of ${inhale}s inhale, ${holdIn}s retention, ${exhale}s exhale, and ${holdOut}s suspension.`,
-      science: 'Personalized cadence adapted for individual lung capacity and autonomic pacing.',
       steps,
-      defaultCycles: cycles,
+      science: `Personal custom pattern designed with a ${totalCycleSeconds}-second total cycle architecture. Configured for targeted ${target.replace('-', ' ')} nervous system conditioning.`,
+      pros: ['Personalized rhythmic pacing', 'Comfortable lung volume conditioning'],
+      defaultCycles,
+      intensity: totalCycleSeconds > 24 ? 'moderate' : 'gentle',
       isCustom: true,
-      pros: ['Tailored precisely to your breath tolerance', 'Optimized for personal pacing'],
-      contraindications: holdIn > 15 || holdOut > 12 
-        ? ['Long breath retention: stop immediately if lightheaded or dizzy.']
-        : undefined,
+      outcomes: [target === 'energy' ? 'energy' : target === 'down-regulation' ? 'calm' : 'coherence']
     };
 
-    onSavePattern(newTechnique);
+    if (onSavePattern) {
+      onSavePattern(newTechnique);
+    } else if (onSaveTechnique) {
+      onSaveTechnique(newTechnique);
+    }
+    setSavedCustomList(loadCustomTechniques());
+    if (onSelectAndStart) {
+      onSelectAndStart(newTechnique);
+    }
     onClose();
   };
 
-  // Preview circle scale
-  let circleScale = 0.4;
-  if (previewPhase === 'inhale') {
-    circleScale = 0.4 + previewProgress * 0.5;
-  } else if (previewPhase === 'hold-in') {
-    circleScale = 0.9;
-  } else if (previewPhase === 'exhale') {
-    circleScale = 0.9 - previewProgress * 0.5;
-  } else if (previewPhase === 'hold-out') {
-    circleScale = 0.4;
-  }
+  const handleDeleteSaved = (id: string) => {
+    if (onDeletePattern) {
+      onDeletePattern(id);
+    } else {
+      const updated = savedCustomList.filter(t => t.id !== id);
+      saveCustomTechniques(updated);
+      setSavedCustomList(updated);
+    }
+  };
+
+  // Color mapper for phase step pill
+  const getPhaseColor = (type: BreathPhaseType) => {
+    switch (type) {
+      case 'inhale': return 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+      case 'micro-inhale': return 'bg-teal-500/15 border-teal-500/40 text-teal-300';
+      case 'hold-in': return 'bg-amber-500/15 border-amber-500/40 text-amber-300';
+      case 'exhale': return 'bg-emerald-600/15 border-emerald-600/40 text-emerald-200';
+      case 'hold-out': return 'bg-stone-500/15 border-stone-500/40 text-stone-300';
+      default: return 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+    }
+  };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/85 backdrop-blur-md p-0 sm:p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
       <div 
-        className="w-full sm:max-w-lg max-h-[92vh] sm:max-h-[86vh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[#0b0e14] border border-slate-800 text-slate-200 shadow-2xl p-6 relative flex flex-col"
+        className="w-full max-w-xl max-h-[92vh] overflow-y-auto no-scrollbar rounded-3xl bg-[#08150f] border border-emerald-950 text-slate-200 shadow-2xl p-5 sm:p-7 relative flex flex-col justify-between"
         onClick={e => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between mb-5">
-          <div>
-            <div className="text-[11px] font-mono text-cyan-400 tracking-wider uppercase">Pattern Studio</div>
-            <h2 className="text-xl font-serif-display font-semibold text-white">Create Custom Breath Rhythm</h2>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-full bg-slate-800/80 text-slate-400 hover:text-white transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Live Mini Preview Orb */}
-        <div className="mb-6 p-4 rounded-2xl bg-gradient-to-b from-slate-900/90 to-slate-950/90 border border-slate-800/80 flex items-center justify-between gap-4">
-          <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
-            <div 
-              className="absolute rounded-full transition-all duration-75"
-              style={{
-                width: `${circleScale * 88}px`,
-                height: `${circleScale * 88}px`,
-                background: target === 'down-regulation' 
-                  ? 'radial-gradient(circle, #818cf8, #38bdf8 70%, transparent 100%)'
-                  : target === 'energy'
-                  ? 'radial-gradient(circle, #fb923c, #f43f5e 70%, transparent 100%)'
-                  : 'radial-gradient(circle, #38bdf8, #34d399 70%, transparent 100%)',
-                boxShadow: '0 0 20px rgba(56, 189, 248, 0.4)',
-              }}
-            />
-            <div className="z-10 text-[10px] font-mono uppercase tracking-wider text-white font-semibold drop-shadow">
-              {previewPhase.replace('-', ' ')}
-            </div>
-          </div>
-
-          <div className="flex-1 space-y-1">
-            <div className="text-xs font-medium text-white flex items-center gap-1.5">
-              <Play className="w-3.5 h-3.5 text-cyan-400 fill-cyan-400" />
-              <span>Real-Time Rhythm Preview</span>
-            </div>
-            <p className="text-[11px] text-slate-400">
-              Total cycle: <strong className="text-cyan-300 font-mono">{totalDuration}s</strong> · {((60 / totalDuration) || 0).toFixed(1)} breaths/min
-            </p>
-            <div className="flex items-center gap-1 pt-1 text-[11px] font-mono text-slate-300">
-              <span className="text-cyan-400">{inhale}s</span>
-              <span>-</span>
-              <span className="text-indigo-400">{holdIn}s</span>
-              <span>-</span>
-              <span className="text-emerald-400">{exhale}s</span>
-              <span>-</span>
-              <span className="text-amber-400">{holdOut}s</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Name input */}
-        <div className="mb-5">
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-            Technique Name
-          </label>
-          <input
-            type="text"
-            value={name}
-            onChange={e => setName(e.target.value)}
-            placeholder="e.g. My Evening Wind-Down"
-            maxLength={35}
-            className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition"
-          />
-        </div>
-
-        {/* Target Atmosphere / Nervous System */}
-        <div className="mb-5">
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-            Atmosphere / Target
-          </label>
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { id: 'down-regulation', label: 'Down-Regulate', color: 'border-indigo-500/40 text-indigo-300' },
-              { id: 'coherence', label: 'Coherence', color: 'border-cyan-500/40 text-cyan-300' },
-              { id: 'energy', label: 'Energize', color: 'border-amber-500/40 text-amber-300' },
-            ].map(opt => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setTarget(opt.id as NervousSystemTarget)}
-                className={`py-2 px-2.5 rounded-xl border text-xs font-medium transition ${
-                  target === opt.id
-                    ? `bg-slate-800 border-white text-white shadow-sm`
-                    : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Tactile Numeric Steppers */}
-        <div className="space-y-3 mb-5">
-          {/* Inhale */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-            <div>
-              <div className="text-xs font-semibold text-white">Inhale Duration</div>
-              <div className="text-[10px] text-slate-400">Fill your lungs with air</div>
-            </div>
+        <div>
+          {/* Header */}
+          <div className="flex items-center justify-between pb-4 mb-4 border-b border-emerald-950">
             <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setInhale(Math.max(1, inhale - 1))}
-                className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 active:scale-90 transition"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-              <span className="w-8 text-center font-mono font-semibold text-cyan-400 text-base">{inhale}s</span>
-              <button
-                type="button"
-                onClick={() => setInhale(Math.min(20, inhale + 1))}
-                className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 active:scale-90 transition"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
+              <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 flex items-center justify-center text-emerald-400">
+                <Sliders className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-white">Custom Pattern Studio</h2>
+                <p className="text-xs text-slate-400 font-mono">Design &amp; test your somatic rhythm</p>
+              </div>
             </div>
+            <button 
+              onClick={onClose}
+              className="p-2 rounded-full bg-[#0d2217] text-slate-400 hover:text-white transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          {/* Hold In */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-            <div>
-              <div className="text-xs font-semibold text-white">Hold In (Retention)</div>
-              <div className="text-[10px] text-slate-400">Keep full lungs still</div>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setHoldIn(Math.max(0, holdIn - 1))}
-                className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 active:scale-90 transition"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-              <span className="w-8 text-center font-mono font-semibold text-indigo-400 text-base">{holdIn}s</span>
-              <button
-                type="button"
-                onClick={() => setHoldIn(Math.min(30, holdIn + 1))}
-                className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 active:scale-90 transition"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
+          <form onSubmit={handleSave} className="space-y-4">
+            {/* Name & Target */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-mono uppercase text-slate-400 mb-1">
+                  Routine Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. My Evening Flow"
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  className="w-full py-2 px-3 rounded-xl bg-[#0d2217] border border-emerald-950 focus:border-emerald-400 text-white text-xs placeholder:text-slate-600 focus:outline-none transition"
+                />
+              </div>
 
-          {/* Exhale */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-            <div>
-              <div className="text-xs font-semibold text-white">Exhale Duration</div>
-              <div className="text-[10px] text-slate-400">Empty lungs slowly</div>
+              <div>
+                <label className="block text-xs font-mono uppercase text-slate-400 mb-1">
+                  Physiological Target
+                </label>
+                <select
+                  value={target}
+                  onChange={e => setTarget(e.target.value as NervousSystemTarget)}
+                  className="w-full py-2 px-3 rounded-xl bg-[#0d2217] border border-emerald-950 focus:border-emerald-400 text-white text-xs focus:outline-none transition capitalize"
+                >
+                  <option value="coherence">Heart Coherence (Balance)</option>
+                  <option value="down-regulation">Parasympathetic (Calm)</option>
+                  <option value="energy">Cellular Alertness (Energy)</option>
+                </select>
+              </div>
             </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setExhale(Math.max(1, exhale - 1))}
-                className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 active:scale-90 transition"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-              <span className="w-8 text-center font-mono font-semibold text-emerald-400 text-base">{exhale}s</span>
-              <button
-                type="button"
-                onClick={() => setExhale(Math.min(20, exhale + 1))}
-                className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 active:scale-90 transition"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
 
-          {/* Hold Out */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-            <div>
-              <div className="text-xs font-semibold text-white">Hold Out (Suspension)</div>
-              <div className="text-[10px] text-slate-400">Empty lung pause</div>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setHoldOut(Math.max(0, holdOut - 1))}
-                className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 active:scale-90 transition"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-              <span className="w-8 text-center font-mono font-semibold text-amber-400 text-base">{holdOut}s</span>
-              <button
-                type="button"
-                onClick={() => setHoldOut(Math.min(30, holdOut + 1))}
-                className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 active:scale-90 transition"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
+            {/* Pattern Blueprint Visual Bar */}
+            <div className="p-4 rounded-2xl bg-[#0d2217]/60 border border-emerald-950 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-mono text-slate-400 uppercase tracking-wider">Cycle Architecture</span>
+                <span className="font-mono font-bold text-emerald-300">{totalCycleSeconds}s Complete Cycle</span>
+              </div>
 
-          {/* Target Cycles */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-            <div>
-              <div className="text-xs font-semibold text-white">Target Cycles</div>
-              <div className="text-[10px] text-slate-400">Approx. {Math.round((totalDuration * cycles) / 60)} min practice</div>
+              <div className="w-full h-3 rounded-full bg-[#06120c] overflow-hidden flex border border-emerald-950">
+                {steps.map((s, idx) => (
+                  <div
+                    key={idx}
+                    style={{ width: `${(s.duration / totalCycleSeconds) * 100}%` }}
+                    className={`h-full ${s.type === 'inhale' ? 'bg-emerald-500' : s.type === 'hold-in' ? 'bg-amber-500' : s.type === 'exhale' ? 'bg-emerald-600' : 'bg-stone-500'} border-r border-[#08150f] last:border-r-0`}
+                  />
+                ))}
+              </div>
             </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setCycles(Math.max(1, cycles - 1))}
-                className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 active:scale-90 transition"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-              <span className="w-8 text-center font-mono font-semibold text-white text-base">{cycles}</span>
-              <button
-                type="button"
-                onClick={() => setCycles(Math.min(50, cycles + 1))}
-                className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 active:scale-90 transition"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
 
-        {/* Safety flag notice if hold is high */}
-        {(holdIn > 15 || holdOut > 12) && (
-          <div className="mb-5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>Prolonged breath retentions (&gt;15s) can induce hypercapnia. Maintain relaxation and stop if uncomfortable.</span>
-          </div>
-        )}
+            {/* Step Duration Steppers */}
+            <div className="space-y-2.5">
+              <label className="block text-xs font-mono uppercase text-slate-400">
+                Phase Durations (Seconds)
+              </label>
 
-        {/* Existing Custom Patterns List */}
-        {existingCustoms.length > 0 && (
-          <div className="mb-5 pt-3 border-t border-slate-800">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-              Saved Custom Rhythms ({existingCustoms.length})
-            </h4>
-            <div className="space-y-2 max-h-36 overflow-y-auto no-scrollbar">
-              {existingCustoms.map(cust => (
-                <div key={cust.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800/80">
-                  <div>
-                    <div className="text-xs font-medium text-white">{cust.name}</div>
-                    <div className="text-[10px] text-slate-400">{cust.subtitle}</div>
-                  </div>
-                  <button
-                    onClick={() => onDeletePattern(cust.id)}
-                    className="p-1.5 text-slate-500 hover:text-red-400 transition"
-                    title="Delete pattern"
+              <div className="space-y-2">
+                {steps.map((step, idx) => (
+                  <div
+                    key={idx}
+                    className={`p-3 rounded-2xl border flex items-center justify-between ${getPhaseColor(step.type)}`}
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-6 h-6 rounded-lg bg-black/40 flex items-center justify-center font-mono text-xs font-bold">
+                        {idx + 1}
+                      </span>
+                      <div>
+                        <input
+                          type="text"
+                          value={step.label}
+                          onChange={e => handleUpdateLabel(idx, e.target.value)}
+                          className="bg-transparent text-xs font-semibold text-white focus:outline-none focus:border-b border-emerald-400"
+                        />
+                        <span className="block text-[10px] text-slate-400 font-mono capitalize">
+                          {step.type.replace('-', ' ')}
+                        </span>
+                      </div>
+                    </div>
 
-        {/* Save Button */}
-        <div className="mt-auto pt-2">
-          <button
-            onClick={handleSave}
-            className="w-full py-3 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm transition shadow-lg shadow-cyan-500/20 active:scale-[0.98] flex items-center justify-center gap-2"
-          >
-            <Save className="w-4 h-4" />
-            <span>Save & Select Pattern</span>
-          </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateDuration(idx, -1)}
+                        className="w-7 h-7 rounded-lg bg-black/40 hover:bg-black/60 flex items-center justify-center text-white active:scale-90 transition font-bold"
+                      >
+                        -
+                      </button>
+                      <span className="w-8 text-center font-mono font-bold text-sm text-white">
+                        {step.duration}s
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateDuration(idx, 1)}
+                        className="w-7 h-7 rounded-lg bg-black/40 hover:bg-black/60 flex items-center justify-center text-white active:scale-90 transition font-bold"
+                      >
+                        +
+                      </button>
+
+                      {steps.length > 2 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveStep(idx)}
+                          className="p-1 text-slate-500 hover:text-rose-400 transition ml-1"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {!steps.some(s => s.type === 'hold-out') && (
+                <button
+                  type="button"
+                  onClick={handleAddHoldOut}
+                  className="w-full py-2 rounded-xl border border-dashed border-emerald-900 hover:border-emerald-600 text-xs text-slate-400 hover:text-emerald-300 transition flex items-center justify-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Exhale Pause Step (Hold Empty)</span>
+                </button>
+              )}
+            </div>
+
+            {/* Default Cycles */}
+            <div className="flex items-center justify-between p-3 rounded-2xl bg-[#0d2217]/50 border border-emerald-950">
+              <span className="text-xs text-slate-300">Default Target Cycles</span>
+              <div className="flex items-center gap-2">
+                {[4, 6, 8, 12].map(c => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setDefaultCycles(c)}
+                    className={`py-1 px-2.5 rounded-lg text-xs font-mono transition ${
+                      defaultCycles === c 
+                        ? 'bg-emerald-600 text-white font-bold' 
+                        : 'bg-[#06120c] border border-emerald-950 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {c}c
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Actions */}
+            <button
+              type="submit"
+              className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-98 shadow-lg shadow-emerald-950/40"
+            >
+              <Save className="w-4 h-4" />
+              <span>Save &amp; Begin Practice</span>
+            </button>
+          </form>
+
+          {/* Saved Custom Routines List */}
+          {savedCustomList.length > 0 && (
+            <div className="mt-6 pt-4 border-t border-emerald-950/60">
+              <h3 className="text-xs font-mono uppercase tracking-wider text-slate-400 mb-2">
+                Your Saved Custom Protocols ({savedCustomList.length})
+              </h3>
+              <div className="space-y-2">
+                {savedCustomList.map(item => (
+                  <div
+                    key={item.id}
+                    className="p-3 rounded-xl bg-[#0d2217]/70 border border-emerald-950 flex items-center justify-between"
+                  >
+                    <div>
+                      <div className="text-xs font-medium text-white">{item.name}</div>
+                      <div className="text-[10px] text-slate-400 font-mono">
+                        {item.steps.map(s => `${s.duration}s`).join('-')} ({item.target})
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onSelectAndStart) onSelectAndStart(item);
+                          onClose();
+                        }}
+                        className="py-1 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-1 transition"
+                      >
+                        <Play className="w-3 h-3 fill-current" />
+                        <span>Practice</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSaved(item.id)}
+                        className="p-1.5 text-slate-400 hover:text-rose-400 transition"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

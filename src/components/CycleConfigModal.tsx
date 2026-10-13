@@ -77,19 +77,19 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md p-0 sm:p-4 animate-in fade-in duration-200">
       <div 
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#0d1017] border border-slate-800 text-slate-200 shadow-2xl p-6 relative flex flex-col max-h-[90vh] overflow-y-auto no-scrollbar"
+        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#08150f] border border-emerald-950 text-slate-200 shadow-2xl p-6 relative flex flex-col max-h-[90vh] overflow-y-auto no-scrollbar"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
               <Repeat className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-semibold text-white">Target Practice Cycles</h3>
                 {isRemembered && (
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 flex items-center gap-1">
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 flex items-center gap-1">
                     <BookmarkCheck className="w-3 h-3" />
                     <span>Saved</span>
                   </span>
@@ -100,19 +100,19 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-full bg-slate-800 text-slate-400 hover:text-white transition"
+            className="p-2 rounded-full bg-[#0d2217] text-slate-400 hover:text-white transition"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Current Duration Estimate */}
-        <div className="mb-4 p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
+        <div className="mb-4 p-3.5 rounded-2xl bg-[#0d2217]/90 border border-emerald-950/80 flex items-center justify-between">
           <div className="text-xs sm:text-sm text-slate-300 flex items-center gap-2">
-            <Clock className="w-4 h-4 text-cyan-400" />
+            <Clock className="w-4 h-4 text-emerald-400" />
             <span>Estimated Duration</span>
           </div>
-          <div className="text-xs sm:text-sm font-mono font-bold text-cyan-300">
+          <div className="text-xs sm:text-sm font-mono font-bold text-emerald-300">
             {formatTotalTime(currentCycles)}
           </div>
         </div>
@@ -132,8 +132,8 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
                   onClick={() => handleSelectCycles(count)}
                   className={`py-1.5 px-3 rounded-xl text-xs font-mono transition ${
                     currentCycles === count
-                      ? 'bg-cyan-500 text-slate-950 font-bold shadow-md shadow-cyan-500/20'
-                      : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
+                      ? 'bg-emerald-600 text-white font-bold shadow-md shadow-emerald-950/40'
+                      : 'bg-[#0d2217] border border-emerald-950 text-slate-300 hover:text-white hover:border-emerald-800'
                   }`}
                 >
                   {count === 0 ? '∞ Open' : `${count} Cycles`}
@@ -155,13 +155,13 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
               onClick={() => handleSelectCycles(p.cycles)}
               className={`p-3 rounded-2xl border text-left transition flex flex-col justify-between ${
                 currentCycles === p.cycles
-                  ? 'bg-slate-800 border-cyan-400 text-white shadow-sm shadow-cyan-500/20'
-                  : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                  ? 'bg-emerald-950/80 border-emerald-500 text-white shadow-sm shadow-emerald-950/30'
+                  : 'bg-[#0d2217]/70 border-emerald-950/80 text-slate-400 hover:text-slate-200 hover:bg-emerald-950/30'
               }`}
             >
               <div className="text-xs sm:text-sm font-semibold text-white flex items-center justify-between">
                 <span>{p.label}</span>
-                {p.cycles === 0 && <InfinityIcon className="w-4 h-4 text-cyan-400" />}
+                {p.cycles === 0 && <InfinityIcon className="w-4 h-4 text-emerald-400" />}
               </div>
               <span className="text-[11px] text-slate-400 mt-1">{p.sub}</span>
             </button>
@@ -176,7 +176,7 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIsAddingPreset(true)}
-                className="text-cyan-400 hover:text-cyan-300 flex items-center gap-1 transition"
+                className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1 transition"
               >
                 <Plus className="w-3 h-3" />
                 <span>Add Preset</span>
@@ -186,7 +186,7 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
 
           {/* Add Preset Form */}
           {isAddingPreset && (
-            <form onSubmit={handleAddPreset} className="mb-2 p-2 bg-slate-900 rounded-xl border border-cyan-400/80 flex items-center gap-2">
+            <form onSubmit={handleAddPreset} className="mb-2 p-2 bg-[#0d2217] rounded-xl border border-emerald-500/80 flex items-center gap-2">
               <span className="text-xs text-slate-400 pl-1">Cycles:</span>
               <input
                 type="number"
@@ -194,12 +194,12 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
                 max="100"
                 value={newPresetValue}
                 onChange={e => setNewPresetValue(parseInt(e.target.value) || 1)}
-                className="w-16 bg-slate-950 text-white font-mono text-xs px-2 py-1 rounded-lg border border-slate-700 text-center focus:outline-none focus:border-cyan-400"
+                className="w-16 bg-[#06120c] text-white font-mono text-xs px-2 py-1 rounded-lg border border-emerald-950 text-center focus:outline-none focus:border-emerald-400"
                 autoFocus
               />
               <button
                 type="submit"
-                className="px-3 py-1 bg-cyan-500 text-slate-950 rounded-lg text-xs font-bold hover:bg-cyan-400 transition"
+                className="px-3 py-1 bg-emerald-600 text-white rounded-lg text-xs font-bold hover:bg-emerald-500 transition"
               >
                 Save
               </button>
@@ -221,8 +221,8 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
                   onClick={() => handleSelectCycles(preset)}
                   className={`group py-1.5 px-3 rounded-xl border text-xs font-medium cursor-pointer transition flex items-center gap-2 ${
                     currentCycles === preset
-                      ? 'bg-slate-800 border-cyan-400 text-white font-semibold'
-                      : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+                      ? 'bg-emerald-950/80 border-emerald-500 text-white font-semibold'
+                      : 'bg-[#0d2217] border border-emerald-950 text-slate-300 hover:border-emerald-800'
                   }`}
                 >
                   <span>{preset} Cycles</span>
@@ -230,7 +230,7 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
                     type="button"
                     onClick={(e) => handleDeletePreset(e, preset)}
                     title="Delete preset"
-                    className="opacity-50 group-hover:opacity-100 hover:text-rose-400 transition"
+                    className="opacity-50 group-hover:opacity-100 hover:text-emerald-400 transition"
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>
@@ -244,7 +244,7 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
 
         {/* Manual Stepper & Save As Preset */}
         {currentCycles > 0 && (
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 mb-5">
+          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#0d2217]/80 border border-emerald-950/80 mb-5">
             <div>
               <div className="text-xs font-medium text-white">Fine-tune Count</div>
               <button
@@ -253,7 +253,7 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
                   const updated = addCustomCyclePreset(currentCycles);
                   setCyclePrefs(updated);
                 }}
-                className="text-[10px] text-cyan-400 hover:text-cyan-300 underline mt-0.5 block"
+                className="text-[10px] text-emerald-400 hover:text-emerald-300 underline mt-0.5 block"
               >
                 Save {currentCycles}c as preset
               </button>
@@ -262,7 +262,7 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleSelectCycles(Math.max(1, currentCycles - 1))}
-                className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 active:scale-90 transition font-bold"
+                className="w-9 h-9 rounded-xl bg-[#112a1d] hover:bg-[#163826] flex items-center justify-center text-slate-200 active:scale-90 transition font-bold"
               >
                 -
               </button>
@@ -272,7 +272,7 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleSelectCycles(Math.min(99, currentCycles + 1))}
-                className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 active:scale-90 transition font-bold"
+                className="w-9 h-9 rounded-xl bg-[#112a1d] hover:bg-[#163826] flex items-center justify-center text-slate-200 active:scale-90 transition font-bold"
               >
                 +
               </button>
@@ -282,7 +282,7 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
 
         <button
           onClick={onClose}
-          className="w-full py-3 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs sm:text-sm transition shadow-lg shadow-cyan-500/20 active:scale-98"
+          className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs sm:text-sm transition shadow-lg shadow-emerald-950/40 active:scale-98"
         >
           Confirm &amp; Remember Target
         </button>

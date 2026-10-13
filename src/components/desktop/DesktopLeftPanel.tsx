@@ -33,15 +33,15 @@ export const DesktopLeftPanel: React.FC<DesktopLeftPanelProps> = ({
 }) => {
   return (
     <aside 
-      className={`hidden lg:flex flex-col h-full bg-[#0a0d13]/85 backdrop-blur-xl border-r border-slate-800/80 transition-all duration-300 ease-in-out relative z-20 shrink-0 ${
+      className={`hidden lg:flex flex-col h-full bg-[#06120b]/90 backdrop-blur-xl border-r border-emerald-950/60 transition-all duration-300 ease-in-out relative z-20 shrink-0 ${
         isOpen ? 'w-80 xl:w-88 p-4' : 'w-14 p-2 items-center'
       }`}
     >
       {/* Toggle button on top */}
       <div className={`flex items-center mb-3 w-full ${isOpen ? 'justify-between' : 'justify-center'}`}>
         {isOpen ? (
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            <Compass className="w-3.5 h-3.5 text-cyan-400" />
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300/80">
+            <Compass className="w-3.5 h-3.5 text-emerald-400" />
             <span>Practice Library</span>
           </div>
         ) : null}
@@ -49,7 +49,7 @@ export const DesktopLeftPanel: React.FC<DesktopLeftPanelProps> = ({
         <button
           onClick={onToggle}
           title={isOpen ? 'Collapse Library Panel ( [ )' : 'Expand Library Panel ( [ )'}
-          className="p-1.5 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700 transition active:scale-95"
+          className="p-1.5 rounded-xl bg-[#0a1a12] border border-emerald-950 text-slate-400 hover:text-white hover:border-emerald-800 transition active:scale-95"
         >
           {isOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
         </button>
@@ -76,7 +76,7 @@ export const DesktopLeftPanel: React.FC<DesktopLeftPanelProps> = ({
               <span>Routines ({techniques.length})</span>
               <button
                 onClick={onOpenPatternStudio}
-                className="text-cyan-400 hover:text-cyan-300 flex items-center gap-1 transition"
+                className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1 transition"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Custom</span>
@@ -87,8 +87,8 @@ export const DesktopLeftPanel: React.FC<DesktopLeftPanelProps> = ({
               const isSelected = tech.id === currentTechnique.id;
               const totalCycleSeconds = tech.steps.reduce((acc, s) => acc + s.duration, 0);
 
-              let dotColor = 'bg-cyan-400';
-              if (tech.target === 'down-regulation') dotColor = 'bg-indigo-400';
+              let dotColor = 'bg-emerald-400';
+              if (tech.target === 'down-regulation') dotColor = 'bg-teal-400';
               else if (tech.target === 'energy') dotColor = 'bg-amber-400';
 
               return (
@@ -97,14 +97,14 @@ export const DesktopLeftPanel: React.FC<DesktopLeftPanelProps> = ({
                   onClick={() => onSelectTechnique(tech)}
                   className={`group relative p-2.5 xl:p-3 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${
                     isSelected
-                      ? 'bg-slate-800/90 border-cyan-400/80 text-white shadow-md shadow-cyan-950/20'
-                      : 'bg-slate-900/60 border-slate-800/80 text-slate-300 hover:bg-slate-800/50 hover:border-slate-700'
+                      ? 'bg-emerald-950/70 border-emerald-500/80 text-white shadow-md shadow-emerald-950/30'
+                      : 'bg-[#0a1a12]/70 border-emerald-950/50 text-slate-300 hover:bg-emerald-950/30 hover:border-emerald-900'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className={`w-2 h-2 rounded-full shrink-0 ${dotColor}`} />
-                      <span className="text-xs xl:text-sm font-medium text-white group-hover:text-cyan-300 transition">
+                      <span className="text-xs xl:text-sm font-medium text-white group-hover:text-emerald-300 transition">
                         {tech.name}
                       </span>
                     </div>
@@ -130,12 +130,12 @@ export const DesktopLeftPanel: React.FC<DesktopLeftPanelProps> = ({
           </div>
 
           {/* Bottom Custom Studio Trigger */}
-          <div className="pt-2 border-t border-slate-800/80">
+          <div className="pt-2 border-t border-emerald-950/60">
             <button
               onClick={onOpenPatternStudio}
-              className="w-full py-2.5 px-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 text-xs xl:text-sm font-medium text-slate-200 transition flex items-center justify-center gap-1.5 shadow-sm active:scale-98"
+              className="w-full py-2.5 px-3 rounded-xl bg-[#0a1a12] border border-emerald-950/80 hover:border-emerald-700 text-xs xl:text-sm font-medium text-slate-200 transition flex items-center justify-center gap-1.5 shadow-sm active:scale-98"
             >
-              <Plus className="w-3.5 h-3.5 text-cyan-400" />
+              <Plus className="w-3.5 h-3.5 text-emerald-400" />
               <span>Create Custom Rhythm</span>
             </button>
           </div>
@@ -147,7 +147,7 @@ export const DesktopLeftPanel: React.FC<DesktopLeftPanelProps> = ({
             <button
               onClick={onOpenPatternStudio}
               title="Create Custom Rhythm"
-              className="w-8 h-8 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-cyan-400 hover:text-white hover:border-slate-700 transition"
+              className="w-8 h-8 rounded-xl bg-[#0a1a12] border border-emerald-950 flex items-center justify-center text-emerald-400 hover:text-white hover:border-emerald-800 transition"
             >
               <Plus className="w-4 h-4" />
             </button>

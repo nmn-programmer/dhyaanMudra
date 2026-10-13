@@ -48,10 +48,19 @@ export type AmbientSoundType = 'none' | 'brown-noise' | 'ocean-surge';
 
 export type ThemeMode = 'reactive' | 'oled';
 
+export type SomaticFrequencyType = 'none' | '432hz' | '528hz' | '396hz';
+
+export type VoicePacingType = 'soothing' | 'natural' | 'crisp';
+
 export interface AppSettings {
   audioGuidance: AudioGuidanceType;
   ambientSound: AmbientSoundType;
   ambientVolume: number; // 0 to 1
+  somaticFrequency: SomaticFrequencyType;
+  somaticFrequencyVolume: number; // 0 to 1
+  airflowBiofeedback: boolean;
+  voicePacing: VoicePacingType;
+  voiceVolume: number; // 0 to 1
   hapticsEnabled: boolean;
   visualizerMode: VisualizerMode;
   themeMode: ThemeMode;
@@ -82,10 +91,12 @@ export interface SessionRecord {
   id: string;
   date: string; // ISO date string (YYYY-MM-DD)
   timestamp: number;
+  completedAt?: number | string;
   techniqueId: string;
   techniqueName: string;
   durationSeconds: number;
   completedCycles: number;
+  cyclesCompleted?: number;
   holdSeconds?: number;
   avgCycleSeconds?: number;
 }
@@ -98,4 +109,5 @@ export interface UserStats {
   history: SessionRecord[];
   totalHoldSeconds?: number;
   unlockedAchievements?: string[];
+  achievements?: string[];
 }

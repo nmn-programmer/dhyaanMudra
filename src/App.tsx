@@ -30,6 +30,7 @@ import { DesktopLeftPanel } from './components/desktop/DesktopLeftPanel';
 import { DesktopRightPanel } from './components/desktop/DesktopRightPanel';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { DhyaanMudraLogo } from './components/DhyaanMudraLogo';
 
 function MainApp() {
   const { user, migrationMessage, clearMigrationMessage } = useAuth();
@@ -129,6 +130,15 @@ function MainApp() {
     }
   }, [isRunning, settings.ambientSound, settings.ambientVolume]);
 
+  // Somatic frequency tuning sync
+  useEffect(() => {
+    if (isRunning && settings.somaticFrequency !== 'none') {
+      audioEngine.setSomaticFrequency(settings.somaticFrequency, settings.somaticFrequencyVolume);
+    } else {
+      audioEngine.setSomaticFrequency('none');
+    }
+  }, [isRunning, settings.somaticFrequency, settings.somaticFrequencyVolume]);
+
   // Screen Wake Lock sync
   useEffect(() => {
     if (isRunning && settings.wakeLockEnabled) {
@@ -220,6 +230,18 @@ function MainApp() {
     saveTechniqueCyclePreference(currentTechniqueRef.current.id, cycles);
   }, []);
 
+  // Helper to trigger audio cue and organic airflow biofeedback in sync
+  const triggerStepSensoryCues = useCallback((step: { type: BreathPhaseType; duration: number }) => {
+    const voiceOpts = {
+      target: currentTechniqueRef.current.target,
+      pacing: settingsRef.current.voicePacing,
+      volume: settingsRef.current.voiceVolume,
+    };
+    audioEngine.playPhaseCue(settingsRef.current.audioGuidance, step.type, voiceOpts);
+    audioEngine.triggerAirflowPhase(step.type, step.duration, settingsRef.current.airflowBiofeedback);
+    triggerHaptic(step.type, settingsRef.current.hapticsEnabled);
+  }, []);
+
   // Skip Prep Buffer handler
   const handleSkipPrep = useCallback(() => {
     if (currentPhase !== 'prep') return;
@@ -229,9 +251,8 @@ function MainApp() {
     const firstStep = currentTechniqueRef.current.steps[0];
     setCurrentPhase(firstStep.type);
     setRemainingPhaseSeconds(firstStep.duration);
-    audioEngine.playPhaseCue(settingsRef.current.audioGuidance, firstStep.type);
-    triggerHaptic(firstStep.type, settingsRef.current.hapticsEnabled);
-  }, [currentPhase]);
+    triggerStepSensoryCues(firstStep);
+  }, [currentPhase, triggerStepSensoryCues]);
 
   // Session Complete Handler with Cloud Sync
   const handleSessionComplete = useCallback(() => {
@@ -241,6 +262,7 @@ function MainApp() {
     setPhaseProgress(1);
     setRemainingPhaseSeconds(0);
 
+    audioEngine.stopAirflow();
     audioEngine.playCompletionChime();
     triggerHaptic('complete', settingsRef.current.hapticsEnabled);
     wakeLockManager.releaseLock();
@@ -293,7 +315,12 @@ function MainApp() {
         // Pre-cue sound at 1s remaining
         if (remaining <= 1 && !prepPreCuePlayedRef.current) {
           prepPreCuePlayedRef.current = true;
-          audioEngine.playPhaseCue(settingsRef.current.audioGuidance, 'inhale');
+          const firstStep = currentTechniqueRef.current.steps[0];
+          audioEngine.playPhaseCue(settingsRef.current.audioGuidance, 'inhale', {
+            target: currentTechniqueRef.current.target,
+            pacing: settingsRef.current.voicePacing,
+            volume: settingsRef.current.voiceVolume,
+          });
         }
 
         if (remaining <= 0) {
@@ -303,8 +330,7 @@ function MainApp() {
           const firstStep = currentTechniqueRef.current.steps[0];
           setCurrentPhase(firstStep.type);
           setRemainingPhaseSeconds(firstStep.duration);
-          audioEngine.playPhaseCue(settingsRef.current.audioGuidance, firstStep.type);
-          triggerHaptic(firstStep.type, settingsRef.current.hapticsEnabled);
+          triggerStepSensoryCues(firstStep);
         }
         animId = requestAnimationFrame(loop);
         return;
@@ -333,8 +359,7 @@ function MainApp() {
           const nextStep = currentTechniqueRef.current.steps[nextStepIdx];
           setCurrentPhase(nextStep.type);
           setRemainingPhaseSeconds(nextStep.duration);
-          audioEngine.playPhaseCue(settingsRef.current.audioGuidance, nextStep.type);
-          triggerHaptic(nextStep.type, settingsRef.current.hapticsEnabled);
+          triggerStepSensoryCues(nextStep);
         } else {
           // Cycle finished
           const nextCycleCount = completedCyclesRef.current + 1;
@@ -351,8 +376,7 @@ function MainApp() {
             const firstStep = currentTechniqueRef.current.steps[0];
             setCurrentPhase(firstStep.type);
             setRemainingPhaseSeconds(firstStep.duration);
-            audioEngine.playPhaseCue(settingsRef.current.audioGuidance, firstStep.type);
-            triggerHaptic(firstStep.type, settingsRef.current.hapticsEnabled);
+            triggerStepSensoryCues(firstStep);
           }
         }
       }
@@ -362,7 +386,7 @@ function MainApp() {
 
     animId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(animId);
-  }, [isRunning, currentPhase, handleSessionComplete]);
+  }, [isRunning, currentPhase, handleSessionComplete, triggerStepSensoryCues]);
 
   // Start / Resume Practice
   const startSession = useCallback(() => {
@@ -384,25 +408,26 @@ function MainApp() {
     } else if (currentPhase !== 'prep') {
       const activeStep = currentTechniqueRef.current.steps[currentStepIndexRef.current];
       if (activeStep) {
-        audioEngine.playPhaseCue(settingsRef.current.audioGuidance, activeStep.type);
-        triggerHaptic(activeStep.type, settingsRef.current.hapticsEnabled);
+        triggerStepSensoryCues(activeStep);
       }
     }
 
     lastTickTimeRef.current = performance.now();
     setIsRunning(true);
     if (!sessionStartTime) setSessionStartTime(Date.now());
-  }, [isCompleted, currentPhase, sessionStartTime]);
+  }, [isCompleted, currentPhase, sessionStartTime, triggerStepSensoryCues]);
 
   // Pause Practice
   const pauseSession = useCallback(() => {
     setIsRunning(false);
+    audioEngine.stopAirflow();
     wakeLockManager.releaseLock();
   }, []);
 
   // Reset Practice
   const resetSession = useCallback(() => {
     pauseSession();
+    audioEngine.stopAirflow();
     setCurrentStepIndex(0);
     setCompletedCycles(0);
     setPhaseProgress(0);
@@ -535,19 +560,19 @@ function MainApp() {
     }
   }
 
-  // Atmospheric background colors
-  let bgClasses = 'bg-[#07080D]';
-  let ambientGlowColor = 'radial-gradient(circle at 50% 45%, rgba(99, 102, 241, 0.12), transparent 75%)';
+  // Atmospheric background colors (Serene tranquil emerald obsidian)
+  let bgClasses = 'bg-[#06120b]';
+  let ambientGlowColor = 'radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.22), rgba(5, 150, 105, 0.08) 50%, transparent 75%)';
 
   if (settings.themeMode === 'oled') {
     bgClasses = 'bg-[#000000]';
     ambientGlowColor = 'none';
   } else if (currentTechnique.target === 'coherence') {
-    bgClasses = 'bg-[#0A0D10]';
-    ambientGlowColor = 'radial-gradient(circle at 50% 45%, rgba(45, 212, 191, 0.12), rgba(56, 189, 248, 0.05) 50%, transparent 80%)';
+    bgClasses = 'bg-[#06140e]';
+    ambientGlowColor = 'radial-gradient(circle at 50% 45%, rgba(20, 184, 166, 0.22), rgba(13, 148, 136, 0.09) 50%, transparent 75%)';
   } else if (currentTechnique.target === 'energy') {
-    bgClasses = 'bg-[#0E0C0B]';
-    ambientGlowColor = 'radial-gradient(circle at 50% 45%, rgba(251, 146, 60, 0.14), rgba(244, 63, 94, 0.04) 50%, transparent 80%)';
+    bgClasses = 'bg-[#08170c]';
+    ambientGlowColor = 'radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.24), rgba(234, 179, 8, 0.08) 50%, transparent 75%)';
   }
 
   return (
@@ -563,8 +588,8 @@ function MainApp() {
 
       {/* Cloud Migration Success Toast */}
       {migrationMessage && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 py-2 px-4 rounded-2xl bg-slate-900/95 border border-cyan-500/40 text-xs text-cyan-200 flex items-center gap-2 shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-top-4">
-          <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 py-2 px-4 rounded-2xl bg-[#0a1a12]/95 border border-emerald-500/40 text-xs text-emerald-200 flex items-center gap-2 shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-top-4">
+          <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{migrationMessage}</span>
           <button onClick={clearMigrationMessage} className="ml-1 text-slate-400 hover:text-white">
             <X className="w-3.5 h-3.5" />
@@ -595,27 +620,16 @@ function MainApp() {
         <header className={`w-full max-w-5xl mx-auto px-4 sm:px-6 pt-safe flex items-center justify-between transition-opacity duration-700 shrink-0 ${
           isZenDimmed ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}>
-          {/* Brand & Status with ENLARGED TYPOGRAPHY */}
+          {/* Brand & Authentic Emerald Squircle Logo */}
           <div className="flex items-center gap-3 sm:gap-3.5">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-tr from-cyan-500/25 to-indigo-500/25 border border-cyan-500/40 flex items-center justify-center text-cyan-300 shadow-md shadow-cyan-950/30">
-              <span className="w-3 h-3 rounded-full bg-cyan-400 animate-pulse" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-white font-serif-display">
-                  Dhyaan Mudra
-                </h1>
-                <span className="text-[10px] sm:text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300">
-                  v2.4.0
-                </span>
-              </div>
-              <div className="text-xs sm:text-sm text-slate-300 flex items-center gap-2 font-mono">
-                <span className="capitalize font-medium text-cyan-200">{currentTechnique.target.replace('-', ' ')}</span>
-                <span className="text-slate-500">·</span>
-                <span className="text-slate-300">{currentTechnique.name}</span>
-                <span className="hidden sm:inline text-slate-500">·</span>
-                <span className="hidden sm:inline text-slate-400">{currentTechnique.category}</span>
-              </div>
+            <DhyaanMudraLogo size={40} className="drop-shadow-md rounded-2xl" />
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-white font-serif-display">
+                Dhyaan Mudra
+              </h1>
+              <span className="text-[10px] sm:text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
+                v2.4.0
+              </span>
             </div>
           </div>
 
@@ -630,45 +644,57 @@ function MainApp() {
             <button
               onClick={() => setShowSettings(true)}
               title="Controls & Settings"
-              className="lg:hidden w-10 h-10 rounded-full bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 flex items-center justify-center active:scale-95 transition"
+              className="lg:hidden w-10 h-10 rounded-full bg-[#0a1a12]/80 border border-emerald-950/80 text-slate-300 hover:text-white hover:border-emerald-800 flex items-center justify-center active:scale-95 transition"
             >
-              <Sliders className="w-4 h-4 text-cyan-400" />
+              <Sliders className="w-4 h-4 text-emerald-400" />
             </button>
           </div>
         </header>
 
         {/* Center Visualizer Breathing Stage */}
         <section className="relative flex-1 flex flex-col items-center justify-center px-4 w-full max-w-xl mx-auto my-auto min-h-0">
-          {/* Active Technique Pill, Prep Buffer & Cycle Adjustment Triggers */}
-          <div className={`mb-2 flex items-center gap-2 transition-opacity duration-700 ${
+          {/* Generously Spaced Floating Routine & Session Pills Bar */}
+          <div className={`mt-6 sm:mt-10 md:mt-14 mb-4 sm:mb-6 flex flex-wrap items-center justify-center gap-2.5 transition-all duration-700 ${
             isZenDimmed ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}>
-            <button
-              onClick={() => setInfoModalTechnique(currentTechnique)}
-              className="flex items-center gap-1.5 py-1 px-3.5 rounded-full bg-slate-900/70 border border-slate-800 hover:border-slate-700 text-slate-300 text-xs md:text-sm transition active:scale-95 shadow-sm"
-            >
-              <span className="font-medium text-white">{currentTechnique.name}</span>
-              <Info className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-            </button>
+            {/* Active Routine Pill */}
+            <div className="flex items-center rounded-full bg-[#0a1a12]/85 border border-emerald-950/80 shadow-lg shadow-emerald-950/20 backdrop-blur-md p-0.5">
+              <button
+                onClick={() => setIsLeftPanelOpen(prev => !prev)}
+                title="Switch routine (opens practice library)"
+                className="flex items-center gap-2 py-1.5 px-3.5 rounded-full text-xs md:text-sm text-slate-200 hover:text-white transition active:scale-95"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                <span className="font-semibold text-white">{currentTechnique.name}</span>
+                <span className="text-[10px] text-emerald-300/80 font-mono hidden sm:inline capitalize">({currentTechnique.target.replace('-', ' ')})</span>
+              </button>
+              <button
+                onClick={() => setInfoModalTechnique(currentTechnique)}
+                title="View full medical & biological science"
+                className="p-1.5 mr-1 rounded-full text-emerald-400 hover:text-white hover:bg-emerald-900/40 transition"
+              >
+                <Info className="w-3.5 h-3.5" />
+              </button>
+            </div>
 
             {/* Preparation buffer quick-toggle chip */}
             <button
               onClick={cyclePrepDuration}
-              className="flex items-center gap-1 py-1 px-2.5 rounded-full bg-slate-900/70 border border-slate-800 hover:border-slate-700 text-slate-300 text-[11px] md:text-xs font-mono transition active:scale-95 shadow-sm"
+              className="flex items-center gap-1.5 py-1.5 px-3 rounded-full bg-[#0a1a12]/85 border border-emerald-950/80 hover:border-emerald-700/60 text-slate-300 hover:text-white text-xs font-mono transition active:scale-95 shadow-md shadow-emerald-950/20"
               title={`Prep Buffer: ${settings.prepDuration}s (Click to toggle)`}
             >
-              <Timer className="w-3 h-3 text-cyan-400" />
-              <span>{settings.prepDuration === 0 ? '0s' : `${settings.prepDuration}s`}</span>
+              <Timer className="w-3.5 h-3.5 text-emerald-400" />
+              <span>{settings.prepDuration === 0 ? '0s Prep' : `${settings.prepDuration}s Prep`}</span>
             </button>
 
             {/* Quick cycle configurator trigger */}
             <button
               onClick={() => setShowCycleConfig(true)}
-              className="flex items-center gap-1 py-1 px-2.5 rounded-full bg-slate-900/70 border border-slate-800 hover:border-slate-700 text-cyan-300 text-[11px] md:text-xs font-mono transition active:scale-95 shadow-sm"
+              className="flex items-center gap-1.5 py-1.5 px-3 rounded-full bg-[#0a1a12]/85 border border-emerald-950/80 hover:border-emerald-700/60 text-emerald-300 hover:text-emerald-200 text-xs font-mono transition active:scale-95 shadow-md shadow-emerald-950/20"
               title="Adjust target cycles"
             >
-              <Repeat className="w-3 h-3" />
-              <span>{sessionTargetCycles > 0 ? `${sessionTargetCycles}c` : '∞'}</span>
+              <Repeat className="w-3.5 h-3.5 text-emerald-400" />
+              <span>{sessionTargetCycles > 0 ? `${sessionTargetCycles} Cycles` : '∞ Open'}</span>
             </button>
           </div>
 
@@ -691,24 +717,24 @@ function MainApp() {
 
           {/* Completion Card */}
           {isCompleted && (
-            <div className="mt-3 p-4 md:p-5 rounded-2xl bg-gradient-to-b from-slate-900/90 to-slate-950/90 border border-cyan-500/30 text-center max-w-xs md:max-w-sm animate-in zoom-in-95 duration-300 shadow-xl shadow-cyan-950/20">
+            <div className="mt-3 p-4 md:p-5 rounded-2xl bg-gradient-to-b from-[#0d2217]/95 to-[#08150f]/95 border border-emerald-500/30 text-center max-w-xs md:max-w-sm animate-in zoom-in-95 duration-300 shadow-xl shadow-emerald-950/20">
               <div className="w-9 h-9 md:w-11 md:h-11 mx-auto rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center mb-1.5">
                 <CheckCircle2 className="w-5 h-5 md:w-6 md:h-6" />
               </div>
               <h3 className="text-sm md:text-base font-semibold text-white font-serif-display">Practice Complete</h3>
-              <p className="text-xs md:text-sm text-slate-400 mt-0.5">
+              <p className="text-xs md:text-sm text-slate-300 mt-0.5">
                 Completed {completedCycles} cycles of {currentTechnique.name}.
               </p>
               <div className="mt-3 flex gap-2">
                 <button
                   onClick={resetSession}
-                  className="flex-1 py-1.5 md:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs md:text-sm font-medium transition"
+                  className="flex-1 py-1.5 md:py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-200 text-xs md:text-sm font-medium transition"
                 >
                   Reset
                 </button>
                 <button
                   onClick={startSession}
-                  className="flex-1 py-1.5 md:py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs md:text-sm font-semibold transition"
+                  className="flex-1 py-1.5 md:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs md:text-sm font-semibold transition shadow-md shadow-emerald-900/30"
                 >
                   Repeat
                 </button>
@@ -721,13 +747,13 @@ function MainApp() {
         <footer className={`w-full max-w-xl mx-auto px-4 pb-safe flex flex-col gap-2.5 transition-opacity duration-700 shrink-0 ${
           isZenDimmed ? 'opacity-25 hover:opacity-100' : 'opacity-100'
         }`}>
-          {/* Mobile-Only Outcome Selector & Quick Carousel (hidden on lg desktop since left panel has it) */}
+          {/* Mobile-Only Outcome Selector & Quick Carousel */}
           <div className="lg:hidden flex flex-col gap-2">
             <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 px-1">
               <span className="uppercase tracking-wider">What is your intention?</span>
               <button
                 onClick={() => setShowPatternStudio(true)}
-                className="text-cyan-400 hover:text-cyan-300 flex items-center gap-1 transition"
+                className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1 transition"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Studio</span>
@@ -742,8 +768,8 @@ function MainApp() {
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
               {filteredTechniques.map(tech => {
                 const isSelected = tech.id === currentTechnique.id;
-                let dotColor = 'bg-cyan-400';
-                if (tech.target === 'down-regulation') dotColor = 'bg-indigo-400';
+                let dotColor = 'bg-emerald-400';
+                if (tech.target === 'down-regulation') dotColor = 'bg-teal-400';
                 else if (tech.target === 'energy') dotColor = 'bg-amber-400';
 
                 return (
@@ -752,8 +778,8 @@ function MainApp() {
                     onClick={() => handleSelectTechnique(tech)}
                     className={`shrink-0 py-2 px-3 rounded-2xl border text-xs font-medium transition-all active:scale-95 flex items-center gap-2 ${
                       isSelected
-                        ? 'bg-slate-800/90 border-cyan-400/80 text-white shadow-md shadow-cyan-950/20'
-                        : 'bg-slate-900/60 border-slate-800/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                        ? 'bg-emerald-950/80 border-emerald-500/80 text-white shadow-md shadow-emerald-950/30'
+                        : 'bg-[#0a1a12]/80 border-emerald-950/80 text-slate-400 hover:text-slate-200 hover:bg-emerald-950/40'
                     }`}
                   >
                     <span className={`w-2 h-2 rounded-full ${dotColor}`} />
@@ -773,19 +799,19 @@ function MainApp() {
             <button
               onClick={resetSession}
               title="Reset practice (R)"
-              className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-slate-900/80 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center active:scale-90 transition shadow-sm"
+              className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-[#0a1a12]/80 border border-emerald-950/80 text-slate-400 hover:text-white hover:bg-emerald-950/50 flex items-center justify-center active:scale-90 transition shadow-sm"
             >
               <RotateCcw className="w-5 h-5 md:w-6 md:h-6" />
             </button>
 
-            {/* Tactile Play / Pause Action Button */}
+            {/* Tactile Play / Pause Action Button (Tranquil Emerald Green Gradient) */}
             <button
               onClick={isRunning ? pauseSession : startSession}
               title={isRunning ? 'Pause practice (Space)' : 'Start practice (Space)'}
-              className={`w-16 h-16 sm:w-20 sm:h-20 md:w-22 md:h-22 rounded-full flex items-center justify-center shadow-xl active:scale-95 transition-all duration-300 ${
+              className={`w-18 h-18 sm:w-20 sm:h-20 md:w-22 md:h-22 rounded-full flex items-center justify-center shadow-2xl active:scale-95 transition-all duration-300 ${
                 isRunning
-                  ? 'bg-slate-800/95 border border-slate-700 text-white shadow-slate-900/40'
-                  : 'bg-gradient-to-tr from-cyan-500 to-indigo-500 text-slate-950 shadow-cyan-500/25 hover:opacity-95'
+                  ? 'bg-stone-900/95 border border-emerald-900/50 text-white shadow-emerald-950/50'
+                  : 'bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-600 text-white shadow-emerald-600/35 hover:opacity-95'
               }`}
             >
               {isRunning ? (
@@ -799,7 +825,7 @@ function MainApp() {
             <button
               onClick={() => setInfoModalTechnique(currentTechnique)}
               title="View Science & Medical Mechanism"
-              className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-slate-900/80 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center active:scale-90 transition shadow-sm"
+              className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-[#0a1a12]/80 border border-emerald-950/80 text-slate-400 hover:text-white hover:bg-emerald-950/50 flex items-center justify-center active:scale-90 transition shadow-sm"
             >
               <Info className="w-5 h-5 md:w-6 md:h-6" />
             </button>
@@ -846,6 +872,10 @@ function MainApp() {
           onOpenStats={() => {
             setShowSettings(false);
             setShowStats(true);
+          }}
+          onOpenPatternStudio={() => {
+            setShowSettings(false);
+            setShowPatternStudio(true);
           }}
         />
       )}

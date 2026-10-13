@@ -26,7 +26,7 @@ export const UserAuthChip: React.FC<UserAuthChipProps> = ({ onOpenAuthModal }) =
 
   if (loading) {
     return (
-      <div className="w-8 h-8 rounded-full bg-slate-900 border border-slate-800 animate-pulse" />
+      <div className="w-8 h-8 rounded-full bg-[#0a1a12] border border-emerald-950 animate-pulse" />
     );
   }
 
@@ -37,7 +37,7 @@ export const UserAuthChip: React.FC<UserAuthChipProps> = ({ onOpenAuthModal }) =
       {/* Profile Chip Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1.5 py-1 px-2.5 rounded-full bg-slate-900/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-xs text-slate-300 transition active:scale-95 shadow-sm"
+        className="flex items-center gap-1.5 py-1 px-2.5 rounded-full bg-[#0a1a12]/80 hover:bg-[#0f251a] border border-emerald-950/80 hover:border-emerald-800 text-xs text-slate-300 transition active:scale-95 shadow-sm"
         title={isGuest ? 'Offline Guest Mode (IndexedDB)' : `Cloud Synced (${user?.email})`}
       >
         {/* Avatar or Initial */}
@@ -45,14 +45,10 @@ export const UserAuthChip: React.FC<UserAuthChipProps> = ({ onOpenAuthModal }) =
           <img
             src={user.photoURL}
             alt={user.displayName || 'User'}
-            className="w-5 h-5 rounded-full object-cover ring-1 ring-slate-700"
+            className="w-5 h-5 rounded-full object-cover ring-1 ring-emerald-700/60"
           />
         ) : (
-          <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-            isGuest 
-              ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40' 
-              : 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-          }`}>
+          <div className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
             {user?.displayName ? user.displayName.charAt(0).toUpperCase() : (isGuest ? 'G' : 'U')}
           </div>
         )}
@@ -60,7 +56,7 @@ export const UserAuthChip: React.FC<UserAuthChipProps> = ({ onOpenAuthModal }) =
         {/* Sync Indicator Dot */}
         <span className="flex items-center gap-1">
           <span className={`w-1.5 h-1.5 rounded-full ${
-            isGuest ? 'bg-indigo-400' : 'bg-emerald-400 animate-pulse'
+            isGuest ? 'bg-emerald-400' : 'bg-emerald-300 animate-pulse'
           }`} />
           <span className="hidden sm:inline font-mono text-[11px] text-slate-300">
             {isGuest ? 'Guest' : (user?.displayName || 'Cloud')}
@@ -72,21 +68,17 @@ export const UserAuthChip: React.FC<UserAuthChipProps> = ({ onOpenAuthModal }) =
 
       {/* Popover Dropdown */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-[#0a0d13]/95 border border-slate-800 p-3 shadow-2xl backdrop-blur-2xl z-50 animate-in fade-in zoom-in-95 duration-200">
+        <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-[#08150f]/95 border border-emerald-950 p-3 shadow-2xl backdrop-blur-2xl z-50 animate-in fade-in zoom-in-95 duration-200">
           {/* User Info Header */}
-          <div className="flex items-center gap-2.5 pb-2.5 border-b border-slate-800/80">
+          <div className="flex items-center gap-2.5 pb-2.5 border-b border-emerald-950/80">
             {user?.photoURL ? (
               <img
                 src={user.photoURL}
                 alt="Profile"
-                className="w-8 h-8 rounded-full object-cover ring-1 ring-slate-700"
+                className="w-8 h-8 rounded-full object-cover ring-1 ring-emerald-700/60"
               />
             ) : (
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${
-                isGuest 
-                  ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40' 
-                  : 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-              }`}>
+              <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                 {user?.displayName ? user.displayName.charAt(0).toUpperCase() : (isGuest ? 'G' : 'U')}
               </div>
             )}
@@ -101,15 +93,13 @@ export const UserAuthChip: React.FC<UserAuthChipProps> = ({ onOpenAuthModal }) =
           </div>
 
           {/* Sync Status Tile */}
-          <div className="my-2.5 p-2 rounded-xl bg-slate-950/70 border border-slate-800/70 text-[11px] space-y-1">
+          <div className="my-2.5 p-2 rounded-xl bg-[#06120c]/80 border border-emerald-950/80 text-[11px] space-y-1">
             <div className="flex items-center justify-between text-slate-400">
               <span className="flex items-center gap-1.5">
-                {isGuest ? <HardDrive className="w-3.5 h-3.5 text-indigo-400" /> : <Cloud className="w-3.5 h-3.5 text-emerald-400" />}
+                {isGuest ? <HardDrive className="w-3.5 h-3.5 text-emerald-400" /> : <Cloud className="w-3.5 h-3.5 text-emerald-400" />}
                 <span className="font-medium text-slate-300">{isGuest ? 'IndexedDB Engine' : 'Firebase Cloud Sync'}</span>
               </span>
-              <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
-                isGuest ? 'bg-indigo-500/20 text-indigo-300' : 'bg-emerald-500/20 text-emerald-300'
-              }`}>
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
                 {isGuest ? 'Offline' : 'Active'}
               </span>
             </div>
@@ -127,7 +117,7 @@ export const UserAuthChip: React.FC<UserAuthChipProps> = ({ onOpenAuthModal }) =
                 setIsOpen(false);
                 onOpenAuthModal();
               }}
-              className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-slate-950 text-xs font-semibold flex items-center justify-center gap-2 transition active:scale-98 shadow-md shadow-cyan-500/20"
+              className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold flex items-center justify-center gap-2 transition active:scale-98 shadow-md shadow-emerald-950/40"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>Sign In / Sync to Cloud</span>
@@ -139,7 +129,7 @@ export const UserAuthChip: React.FC<UserAuthChipProps> = ({ onOpenAuthModal }) =
                 await signOut();
               }}
               disabled={isAuthenticating}
-              className="w-full py-2 px-3 rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-medium flex items-center justify-center gap-2 transition active:scale-98"
+              className="w-full py-2 px-3 rounded-xl bg-[#0d2217] border border-emerald-950/80 hover:bg-[#122e1f] text-slate-300 hover:text-white text-xs font-medium flex items-center justify-center gap-2 transition active:scale-98"
             >
               <LogOut className="w-3.5 h-3.5 text-slate-400" />
               <span>Sign Out to Guest</span>

@@ -2,6 +2,11 @@
  * High-Performance HTML5 Canvas 2D Breath Visualizer
  * Fully optimized with requestAnimationFrame, exact delta time tracking,
  * 0% CPU/GPU consumption when paused/idle/hidden, and dual visualization modes.
+ * 
+ * Atmospheric Light Dispersion:
+ * - Decoupled unclipped full-bleed inverse-square stage diffusion (photometric bloom)
+ * - Multi-octave canvas radial falloff bounded strictly within safe radius (zero box clipping)
+ * - Calibrated alpha stop curves terminating at 0 opacity before canvas edge
  */
 
 import React, { useEffect, useRef } from 'react';
@@ -39,6 +44,7 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
   onSkipPrep,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const ambientGlowRef = useRef<HTMLDivElement | null>(null);
   const animFrameRef = useRef<number | null>(null);
   const stateRef = useRef({
     phase,
@@ -123,7 +129,13 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
       const dt = Math.min((timeNow - stateRef.current.lastTime) / 1000, 0.1);
       stateRef.current.lastTime = timeNow;
 
-      const { phase: currentPhase, phaseProgress: progress, visualizerMode: mode, target: currentTarget, isOled: oled } = stateRef.current;
+      const { 
+        phase: currentPhase, 
+        phaseProgress: progress, 
+        visualizerMode: mode, 
+        target: currentTarget, 
+        isOled: oled 
+      } = stateRef.current;
 
       const width = canvas.width;
       const height = canvas.height;
@@ -134,8 +146,12 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
 
       const cx = width / 2;
       const cy = height / 2;
-      const baseMinR = Math.min(width, height) * 0.22;
-      const baseMaxR = Math.min(width, height) * 0.42;
+      const maxCanvasBound = Math.min(width, height);
+      // Strictly enforce that all canvas drawing remains inside safeRadiusLimit (0.475 < 0.5)
+      // to eliminate boxy edge cutoffs entirely
+      const safeRadiusLimit = maxCanvasBound * 0.475;
+      const baseMinR = maxCanvasBound * 0.19;
+      const baseMaxR = maxCanvasBound * 0.37;
 
       // Calculate target expansion based on phase
       let expansion = 0.0;
@@ -168,43 +184,63 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
 
       const r = stateRef.current.currentRadius;
 
+      // Update full-bleed hardware-accelerated stage diffusion halo outside canvas
+      if (ambientGlowRef.current && !oled) {
+        const glowScale = 0.88 + expansion * 0.32;
+        const glowOpacity = stateRef.current.isRunning ? (0.42 + expansion * 0.38) : 0.30;
+        ambientGlowRef.current.style.transform = `scale(${glowScale.toFixed(3)})`;
+        ambientGlowRef.current.style.opacity = `${glowOpacity.toFixed(2)}`;
+      }
+
       // Clear canvas
       ctx.clearRect(0, 0, width, height);
 
-      // Color palettes according to nervous system target
-      let primaryGlow = 'rgba(129, 140, 248, 0.45)'; // Indigo/violet
-      let accentGlow = 'rgba(56, 189, 248, 0.65)';  // Cyan
-      let coreColor = 'rgba(240, 246, 255, 0.95)';
-      let ringColor = 'rgba(167, 139, 250, 0.5)';
+      // Color palettes according to nervous system target - serene tranquil emerald, jade & teal
+      let primaryGlow = 'rgba(16, 185, 129, 0.45)';  // Radiant emerald-500
+      let accentGlow = 'rgba(52, 211, 153, 0.65)';   // Luminous mint emerald-400
+      let faintGlow = 'rgba(16, 185, 129, 0.18)';    // Soft halo dispersion
+      let coronaGlow = 'rgba(5, 150, 105, 0.05)';    // Far edge dispersion
+      let coreColor = 'rgba(236, 253, 245, 0.95)';   // Sacred pearl emerald-50
+      let ringColor = 'rgba(110, 231, 183, 0.55)';   // Mint ring emerald-300
 
       if (currentTarget === 'coherence') {
-        primaryGlow = 'rgba(56, 189, 248, 0.5)'; // Cyan
-        accentGlow = 'rgba(52, 211, 153, 0.6)';  // Emerald
-        ringColor = 'rgba(45, 212, 191, 0.55)';
+        primaryGlow = 'rgba(20, 184, 166, 0.48)';   // Teal-500
+        accentGlow = 'rgba(45, 212, 191, 0.65)';   // Radiant aqua teal-400
+        faintGlow = 'rgba(20, 184, 166, 0.18)';
+        coronaGlow = 'rgba(13, 148, 136, 0.05)';
+        ringColor = 'rgba(94, 234, 212, 0.6)';     // Aqua-300
       } else if (currentTarget === 'energy') {
-        primaryGlow = 'rgba(251, 146, 60, 0.5)';  // Warm Amber
-        accentGlow = 'rgba(244, 63, 94, 0.55)';   // Coral
-        ringColor = 'rgba(251, 191, 36, 0.6)';
+        primaryGlow = 'rgba(16, 185, 129, 0.52)';   // Emerald-500
+        accentGlow = 'rgba(234, 179, 8, 0.60)';     // Golden amber accent
+        faintGlow = 'rgba(217, 119, 6, 0.16)';
+        coronaGlow = 'rgba(16, 185, 129, 0.05)';
+        ringColor = 'rgba(167, 243, 208, 0.65)';   // Mint-200
       }
 
       if (oled) {
         primaryGlow = 'rgba(255, 255, 255, 0.12)';
         accentGlow = 'rgba(255, 255, 255, 0.25)';
+        faintGlow = 'rgba(255, 255, 255, 0.06)';
+        coronaGlow = 'rgba(255, 255, 255, 0.02)';
         ringColor = 'rgba(255, 255, 255, 0.5)';
         coreColor = 'rgba(255, 255, 255, 0.9)';
       }
 
       if (mode === 'fluid-orb') {
         // MODE A: FLUID GLOWING ORB
-        // Outer diffuse ambient bloom
+        // Outer diffuse ambient bloom: Strictly terminates inside safeRadiusLimit with 0 alpha
         if (!oled) {
-          const outerGrad = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r * 1.55);
-          outerGrad.addColorStop(0, primaryGlow);
-          outerGrad.addColorStop(0.55, accentGlow);
-          outerGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          const outerGlowRadius = Math.min(r * 1.25, safeRadiusLimit);
+          const outerGrad = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, outerGlowRadius);
+          outerGrad.addColorStop(0.0, primaryGlow);
+          outerGrad.addColorStop(0.28, accentGlow);
+          outerGrad.addColorStop(0.58, faintGlow);
+          outerGrad.addColorStop(0.85, coronaGlow);
+          outerGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)'); // Absolute zero alpha well before canvas edge
+
           ctx.fillStyle = outerGrad;
           ctx.beginPath();
-          ctx.arc(cx, cy, r * 1.55, 0, Math.PI * 2);
+          ctx.arc(cx, cy, outerGlowRadius, 0, Math.PI * 2);
           ctx.fill();
         }
 
@@ -301,16 +337,36 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
     };
   }, [isRunning, visualizerMode, target, isOled]);
 
+  const stageGlowGradient = target === 'coherence'
+    ? 'radial-gradient(circle at 50% 50%, rgba(20, 184, 166, 0.45) 0%, rgba(13, 148, 136, 0.20) 35%, rgba(15, 118, 110, 0.05) 65%, transparent 85%)'
+    : target === 'energy'
+      ? 'radial-gradient(circle at 50% 50%, rgba(245, 158, 11, 0.40) 0%, rgba(16, 185, 129, 0.20) 35%, rgba(5, 150, 105, 0.05) 65%, transparent 85%)'
+      : 'radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.45) 0%, rgba(5, 150, 105, 0.20) 35%, rgba(4, 120, 87, 0.05) 65%, transparent 85%)';
+
   return (
     <div className="relative w-full aspect-square max-w-[340px] sm:max-w-[420px] lg:max-w-[480px] xl:max-w-[530px] flex items-center justify-center my-auto transition-all duration-500">
+      {/* Full-Bleed Inverse-Square Atmospheric Stage Diffusion (Decoupled Photometric Halo) */}
+      {!isOled && (
+        <div
+          ref={ambientGlowRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-16 sm:-inset-24 md:-inset-32 lg:-inset-44 rounded-full will-change-transform z-0"
+          style={{
+            background: stageGlowGradient,
+            filter: 'blur(48px)',
+            opacity: isRunning ? 0.6 : 0.3,
+          }}
+        />
+      )}
+
       {/* HTML5 Canvas */}
       <canvas
         ref={canvasRef}
-        className="w-full h-full block pointer-events-none"
+        className="w-full h-full block pointer-events-none relative z-10"
       />
 
       {/* Centered HUD Overlay for Phase & Countdown */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none text-center px-4 sm:px-6">
+      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none text-center px-4 sm:px-6 z-20">
         {/* Subtle Phase Subtitle */}
         {phaseSubLabel && (
           <span className="text-[11px] sm:text-xs md:text-sm lg:text-base tracking-wider uppercase text-slate-300 font-medium mb-1 drop-shadow-sm opacity-90 transition-all duration-300">
@@ -338,7 +394,7 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
           <button
             type="button"
             onClick={onSkipPrep}
-            className="mt-3 pointer-events-auto py-1 px-3.5 rounded-full bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-[11px] md:text-xs text-cyan-300 hover:text-white font-medium tracking-wide transition active:scale-95 shadow-sm"
+            className="mt-3 pointer-events-auto py-1 px-3.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-[11px] md:text-xs text-emerald-300 hover:text-white font-medium tracking-wide transition active:scale-95 shadow-sm"
           >
             Start Now →
           </button>

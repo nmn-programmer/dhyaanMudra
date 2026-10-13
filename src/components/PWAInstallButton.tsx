@@ -3,114 +3,110 @@ import { Download, Share, X, Check } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
-  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { isInstallable, isInstalled, isIOS, isSafari, promptInstall } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
-  const [hasInstalled, setHasInstalled] = useState(false);
 
-  if (isInstalled || hasInstalled) {
-    return null;
+  // If already running standalone, display a subtle tranquil emerald status chip
+  if (isInstalled) {
+    if (compact) return null;
+    return (
+      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono">
+        <Check className="w-3.5 h-3.5" />
+        <span>Installed App</span>
+      </div>
+    );
   }
 
-  const handleInstallClick = async () => {
-    const success = await install();
-    if (success) {
-      setHasInstalled(true);
+  // Handle click based on platform
+  const handleClick = async () => {
+    if (isIOS) {
+      setShowIOSGuide(true);
+    } else if (isInstallable) {
+      await promptInstall();
+    } else {
+      setShowIOSGuide(true);
     }
   };
 
-  if (isInstallable) {
-    if (compact) {
-      return (
-        <button
-          onClick={handleInstallClick}
-          title="Install App"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-medium hover:bg-cyan-500/25 transition active:scale-95"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>Install</span>
-        </button>
-      );
-    }
-
-    return (
+  return (
+    <>
       <button
-        onClick={handleInstallClick}
-        className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 text-white font-medium text-sm shadow-lg shadow-indigo-950/40 hover:opacity-95 transition active:scale-[0.98]"
+        onClick={handleClick}
+        className={`flex items-center gap-2 rounded-full font-medium transition-all active:scale-95 ${
+          compact
+            ? 'p-2 sm:px-3 sm:py-1.5 bg-[#0a1a12]/80 hover:bg-[#0f241a] border border-emerald-950/80 hover:border-emerald-700/60 text-emerald-300 text-xs shadow-sm'
+            : 'px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white text-xs sm:text-sm shadow-lg shadow-emerald-950/30'
+        }`}
+        title="Install Dhyaan Mudra as Progressive Web App"
+        aria-label="Install App"
       >
-        <Download className="w-4 h-4" />
-        <span>Install Dhyaan Mudra PWA</span>
+        <Download className="w-4 h-4 text-emerald-300 shrink-0" />
+        <span className={compact ? 'hidden sm:inline font-mono' : ''}>Install App</span>
       </button>
-    );
-  }
 
-  if (isIOS) {
-    return (
-      <>
-        {compact ? (
-          <button
-            onClick={() => setShowIOSGuide(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700 text-slate-300 text-xs font-medium hover:bg-slate-700/80 transition active:scale-95"
+      {/* iOS Manual Installation Guide Modal */}
+      {showIOSGuide && (
+        <div 
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+          onClick={() => setShowIOSGuide(false)}
+        >
+          <div 
+            className="w-full max-w-sm rounded-3xl bg-[#08150e] border border-emerald-950 p-6 text-slate-200 shadow-2xl relative"
+            onClick={e => e.stopPropagation()}
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>Install</span>
-          </button>
-        ) : (
-          <button
-            onClick={() => setShowIOSGuide(true)}
-            className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-slate-800/90 border border-slate-700 text-slate-200 text-sm font-medium hover:bg-slate-700/90 transition active:scale-[0.98]"
-          >
-            <Download className="w-4 h-4" />
-            <span>Install on iOS Device</span>
-          </button>
-        )}
+            <button
+              onClick={() => setShowIOSGuide(false)}
+              className="absolute top-4 right-4 p-2 rounded-full bg-[#0a1c12] text-slate-400 hover:text-white transition"
+            >
+              <X className="w-4 h-4" />
+            </button>
 
-        {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-            <div className="w-full max-w-sm rounded-2xl bg-[#11141c] border border-slate-800 p-6 text-slate-200 shadow-2xl relative">
-              <button
-                onClick={() => setShowIOSGuide(false)}
-                className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-white rounded-full bg-slate-800/50"
-              >
-                <X className="w-4 h-4" />
-              </button>
-
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-cyan-500/20 flex items-center justify-center text-cyan-400">
-                  <Share className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-white">Install on iPhone / iPad</h3>
-                  <p className="text-xs text-slate-400">Add to your home screen</p>
-                </div>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 flex items-center justify-center text-emerald-400">
+                <Download className="w-5 h-5" />
               </div>
-
-              <div className="space-y-3 text-xs text-slate-300 bg-slate-900/60 p-3.5 rounded-xl border border-slate-800/80 mb-5">
-                <div className="flex items-start gap-2.5">
-                  <span className="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-300 flex items-center justify-center text-[11px] font-mono shrink-0">1</span>
-                  <span>Tap the <strong className="text-white">Share</strong> button in the bottom Safari bar.</span>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <span className="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-300 flex items-center justify-center text-[11px] font-mono shrink-0">2</span>
-                  <span>Scroll down and select <strong className="text-white">Add to Home Screen</strong>.</span>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <span className="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-300 flex items-center justify-center text-[11px] font-mono shrink-0">3</span>
-                  <span>Tap <strong className="text-white">Add</strong> in the top right corner.</span>
-                </div>
+              <div>
+                <h3 className="font-semibold text-white text-sm sm:text-base">Install Dhyaan Mudra</h3>
+                <p className="text-xs text-slate-400">For offline fullscreen practice</p>
               </div>
-
-              <button
-                onClick={() => setShowIOSGuide(false)}
-                className="w-full py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-medium text-xs hover:bg-cyan-400 transition"
-              >
-                Got it
-              </button>
             </div>
-          </div>
-        )}
-      </>
-    );
-  }
 
-  return null;
+            <ol className="space-y-3.5 text-xs sm:text-sm text-slate-300 my-4">
+              <li className="flex items-start gap-3">
+                <span className="w-6 h-6 rounded-full bg-[#0d2216] border border-emerald-900 text-emerald-300 flex items-center justify-center font-mono font-bold text-xs shrink-0 mt-0.5">
+                  1
+                </span>
+                <span>
+                  Tap the <strong className="text-white">Share</strong> button <Share className="inline w-3.5 h-3.5 text-emerald-400 mx-1 align-text-bottom" /> in Safari or browser toolbar.
+                </span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="w-6 h-6 rounded-full bg-[#0d2216] border border-emerald-900 text-emerald-300 flex items-center justify-center font-mono font-bold text-xs shrink-0 mt-0.5">
+                  2
+                </span>
+                <span>
+                  Scroll down the share sheet and tap <strong className="text-white">Add to Home Screen</strong>.
+                </span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="w-6 h-6 rounded-full bg-[#0d2216] border border-emerald-900 text-emerald-300 flex items-center justify-center font-mono font-bold text-xs shrink-0 mt-0.5">
+                  3
+                </span>
+                <span>
+                  Launch from your home screen for full offline zero-latency sessions.
+                </span>
+              </li>
+            </ol>
+
+            <button
+              onClick={() => setShowIOSGuide(false)}
+              className="w-full mt-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs sm:text-sm transition"
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
 };

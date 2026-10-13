@@ -23,6 +23,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   audioGuidance: 'singing-bowl',
   ambientSound: 'brown-noise',
   ambientVolume: 0.25,
+  somaticFrequency: 'none',
+  somaticFrequencyVolume: 0.35,
+  airflowBiofeedback: true,
+  voicePacing: 'soothing',
+  voiceVolume: 0.95,
   hapticsEnabled: true,
   visualizerMode: 'fluid-orb',
   themeMode: 'reactive',
@@ -51,11 +56,18 @@ export function loadSettings(): AppSettings {
       : (parsed.prepCountdown === false ? 0 : 3);
 
     const validAudio: string[] = ['singing-bowl', 'zen-bell', 'synth-hum', 'voice-female', 'voice-male', 'silent'];
+    const validFreqs: string[] = ['none', '432hz', '528hz', '396hz'];
+    const validPacing: string[] = ['soothing', 'natural', 'crisp'];
 
     return {
       audioGuidance: validAudio.includes(parsed.audioGuidance) ? parsed.audioGuidance : DEFAULT_SETTINGS.audioGuidance,
       ambientSound: ['none', 'brown-noise', 'ocean-surge'].includes(parsed.ambientSound) ? parsed.ambientSound : DEFAULT_SETTINGS.ambientSound,
       ambientVolume: typeof parsed.ambientVolume === 'number' ? Math.max(0, Math.min(1, parsed.ambientVolume)) : DEFAULT_SETTINGS.ambientVolume,
+      somaticFrequency: validFreqs.includes(parsed.somaticFrequency) ? parsed.somaticFrequency : DEFAULT_SETTINGS.somaticFrequency,
+      somaticFrequencyVolume: typeof parsed.somaticFrequencyVolume === 'number' ? Math.max(0, Math.min(1, parsed.somaticFrequencyVolume)) : DEFAULT_SETTINGS.somaticFrequencyVolume,
+      airflowBiofeedback: typeof parsed.airflowBiofeedback === 'boolean' ? parsed.airflowBiofeedback : DEFAULT_SETTINGS.airflowBiofeedback,
+      voicePacing: validPacing.includes(parsed.voicePacing) ? parsed.voicePacing : DEFAULT_SETTINGS.voicePacing,
+      voiceVolume: typeof parsed.voiceVolume === 'number' ? Math.max(0, Math.min(1, parsed.voiceVolume)) : DEFAULT_SETTINGS.voiceVolume,
       hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : DEFAULT_SETTINGS.hapticsEnabled,
       visualizerMode: ['fluid-orb', 'minimal-rings'].includes(parsed.visualizerMode) ? parsed.visualizerMode : DEFAULT_SETTINGS.visualizerMode,
       themeMode: ['reactive', 'oled'].includes(parsed.themeMode) ? parsed.themeMode : DEFAULT_SETTINGS.themeMode,
@@ -456,3 +468,197 @@ export function evaluateAchievements(stats: UserStats, customCount = 0): Achieve
     };
   });
 }
+
+export interface EnhancedAnalytics {
+  monthlyMinutes: number;
+  rolling30Days: { date: string; shortDate: string; minutes: number; sessions: number }[];
+  totalHoldMinutes: number;
+  completionRate: number;
+  topTechnique: { name: string; count: number; minutes: number };
+  circadian: {
+    morning: { count: number; pct: number };
+    afternoon: { count: number; pct: number };
+    evening: { count: number; pct: number };
+    night: { count: number; pct: number };
+  };
+}
+
+export function computeEnhancedAnalytics(stats: UserStats): EnhancedAnalytics {
+  const history = stats.history || [];
+  const somatic = calculateSomaticAnalytics(stats);
+  const rolling30Days = getLast30DaysDailyMinutes(history);
+  const monthlyMinutes = rolling30Days.reduce((acc, d) => acc + d.minutes, 0);
+
+  // Completion rate calculation
+  const completedCount = history.filter(h => (h.completedCycles || 0) >= 1).length;
+  const completionRate = history.length > 0 ? Math.round((completedCount / history.length) * 100) : 100;
+
+  // Top technique calculation
+  const techniqueMap = new Map<string, { count: number; seconds: number }>();
+  history.forEach(h => {
+    const key = h.techniqueName || 'Breath Practice';
+    const cur = techniqueMap.get(key) || { count: 0, seconds: 0 };
+    techniqueMap.set(key, {
+      count: cur.count + 1,
+      seconds: cur.seconds + (h.durationSeconds || 0),
+    });
+  });
+
+  let topTechnique = { name: 'Box Breathing', count: 0, minutes: 0 };
+  let maxCount = -1;
+  techniqueMap.forEach((val, name) => {
+    if (val.count > maxCount) {
+      maxCount = val.count;
+      topTechnique = {
+        name,
+        count: val.count,
+        minutes: Math.round(val.seconds / 60),
+      };
+    }
+  });
+
+  const totalHoldMinutes = Number(((stats.totalHoldSeconds || somatic.totalHoldSeconds || 0) / 60).toFixed(1));
+
+  return {
+    monthlyMinutes,
+    rolling30Days,
+    totalHoldMinutes,
+    completionRate,
+    topTechnique,
+    circadian: somatic.circadian,
+  };
+}
+
+export const ALL_ACHIEVEMENTS = [
+  {
+    id: 'first_breath',
+    title: 'First Awakening',
+    clinicalMeaning: 'Completed 1st Session',
+    desc: 'Began your conscious breathwork journey with Dhyaan Mudra.',
+    icon: '🌱',
+    calcProgress: (stats: UserStats) => Math.min(100, Math.round(((stats.totalSessions || 0) / 1) * 100)),
+  },
+  {
+    id: 'kindled_fire',
+    title: 'Kindled Rhythm',
+    clinicalMeaning: '3-Day Consistency Streak',
+    desc: 'Maintained your breathwork practice for 3 consecutive days.',
+    icon: '🔥',
+    calcProgress: (stats: UserStats) => Math.min(100, Math.round(((stats.currentStreak || 0) / 3) * 100)),
+  },
+  {
+    id: 'pranayama_devotee',
+    title: 'Pranayama Devotee',
+    clinicalMeaning: '7-Day Autonomic Streak',
+    desc: 'Anchored 7 consecutive days of vagal tone regulation.',
+    icon: '⚡',
+    calcProgress: (stats: UserStats) => Math.min(100, Math.round(((stats.currentStreak || 0) / 7) * 100)),
+  },
+  {
+    id: 'master_of_stillness',
+    title: 'Master of Stillness',
+    clinicalMeaning: '14-Day Sovereign Streak',
+    desc: 'Completed a full two-week neuro-respiratory transformation.',
+    icon: '👑',
+    calcProgress: (stats: UserStats) => Math.min(100, Math.round(((stats.currentStreak || 0) / 14) * 100)),
+  },
+  {
+    id: 'hour_of_mindfulness',
+    title: 'Hour of Mindfulness',
+    clinicalMeaning: '60 Total Mindful Minutes',
+    desc: 'Accumulated one solid hour of oxygenating practice.',
+    icon: '⏱️',
+    calcProgress: (stats: UserStats) => Math.min(100, Math.round(((stats.totalMinutes || 0) / 60) * 100)),
+  },
+  {
+    id: 'century_practitioner',
+    title: 'Century Practitioner',
+    clinicalMeaning: '100 Mindful Minutes',
+    desc: 'Surpassed 100 mindful minutes across multiple disciplines.',
+    icon: '🏆',
+    calcProgress: (stats: UserStats) => Math.min(100, Math.round(((stats.totalMinutes || 0) / 100) * 100)),
+  },
+  {
+    id: 'co2_knight',
+    title: 'CO2 Resilience Knight',
+    clinicalMeaning: '300s Cumulative Breath Hold',
+    desc: 'Trained your chemoreceptors with 5+ minutes of conscious retention.',
+    icon: '🛡️',
+    calcProgress: (stats: UserStats) => Math.min(100, Math.round(((stats.totalHoldSeconds || 0) / 300) * 100)),
+  },
+  {
+    id: 'midnight_serenity',
+    title: 'Midnight Serenity',
+    clinicalMeaning: 'Deep Night Wind-Down',
+    desc: 'Completed a restorative parasympathetic practice between 9 PM and 5 AM.',
+    icon: '🌙',
+    calcProgress: (stats: UserStats) => {
+      const nightCount = (stats.history || []).filter(s => {
+        const h = new Date(s.timestamp || Date.now()).getHours();
+        return h >= 21 || h < 5;
+      }).length;
+      return Math.min(100, Math.round((nightCount / 1) * 100));
+    },
+  },
+  {
+    id: 'zen_architect',
+    title: 'Zen Architect',
+    clinicalMeaning: 'Custom Pattern Creator',
+    desc: 'Crafted and saved your own personalized breathing rhythm in Pattern Studio.',
+    icon: '✨',
+    calcProgress: () => {
+      const customs = loadCustomTechniques();
+      return Math.min(100, customs.length > 0 ? 100 : 0);
+    },
+  },
+];
+
+export function exportAllDataAsJSON(): string {
+  const exportPayload = {
+    version: '2.4.0',
+    exportTimestamp: Date.now(),
+    exportDate: new Date().toISOString(),
+    settings: loadSettings(),
+    stats: loadUserStats(),
+    customTechniques: loadCustomTechniques(),
+    cyclePreferences: loadCyclePreferences(),
+  };
+  return JSON.stringify(exportPayload, null, 2);
+}
+
+export function importDataFromJSON(jsonString: string): boolean {
+  try {
+    const data = JSON.parse(jsonString);
+    if (!data || typeof data !== 'object') return false;
+
+    if (data.settings && typeof data.settings === 'object') {
+      saveSettings(data.settings);
+    }
+    if (data.stats && typeof data.stats === 'object') {
+      localStorage.setItem(STATS_KEY, JSON.stringify(data.stats));
+      setIdbItem(STORES.STATS, 'current', data.stats).catch(() => {});
+    }
+    if (Array.isArray(data.customTechniques)) {
+      saveCustomTechniques(data.customTechniques);
+    }
+    if (data.cyclePreferences && typeof data.cyclePreferences === 'object') {
+      saveCyclePreferences(data.cyclePreferences);
+    }
+    return true;
+  } catch (err) {
+    console.error('Failed to import JSON backup:', err);
+    return false;
+  }
+}
+
+export function wipeAllDataAndReset(): void {
+  try {
+    localStorage.removeItem(SETTINGS_KEY);
+    localStorage.removeItem(CUSTOM_TECHNIQUES_KEY);
+    localStorage.removeItem(STATS_KEY);
+    localStorage.removeItem(CYCLE_PREFS_KEY);
+  } catch (err) {
+    console.error('Failed to wipe data:', err);
+  }
+}
+

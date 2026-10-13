@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { 
-  X, Mail, Lock, User as UserIcon, Eye, EyeOff, Sparkles, 
+  X, Mail, Lock, User as UserIcon, Eye, EyeOff, 
   CheckCircle2, AlertCircle, HardDrive, Cloud, ArrowRight
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { DhyaanMudraLogo } from './DhyaanMudraLogo';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -36,12 +37,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isAuthenticating) return;
-
     if (tab === 'signin') {
-      await signInWithEmail(email.trim(), password);
+      const success = await signInWithEmail(email, password);
+      if (success) onClose();
     } else {
-      await signUpWithEmail(email.trim(), password, displayName.trim());
+      const success = await signUpWithEmail(email, password, displayName);
+      if (success) onClose();
     }
   };
 
@@ -56,29 +57,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl animate-in fade-in duration-300">
-      {/* Background Radial Glow */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl animate-in fade-in duration-300">
+      {/* Background Radial Glow (Tranquil Sacred Emerald) */}
       <div 
-        className="pointer-events-none absolute w-[500px] h-[500px] rounded-full opacity-30 blur-3xl"
+        className="pointer-events-none absolute w-[500px] h-[500px] rounded-full opacity-35 blur-3xl"
         style={{
-          background: 'radial-gradient(circle, rgba(99, 102, 241, 0.4) 0%, rgba(45, 212, 191, 0.2) 60%, transparent 80%)'
+          background: 'radial-gradient(circle, rgba(16, 185, 129, 0.35) 0%, rgba(5, 150, 105, 0.18) 60%, transparent 80%)'
         }}
       />
 
-      <div className="relative w-full max-w-md bg-[#0a0d13]/95 border border-slate-800/90 rounded-3xl p-6 sm:p-8 shadow-2xl overflow-hidden">
+      <div className="relative w-full max-w-md bg-[#08150f]/95 border border-emerald-950/90 rounded-3xl p-6 sm:p-8 shadow-2xl overflow-hidden">
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-5 right-5 p-2 rounded-full bg-slate-900/80 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700 transition"
+          className="absolute top-5 right-5 p-2 rounded-full bg-[#0d2217] border border-emerald-950 text-slate-400 hover:text-white hover:border-emerald-800 transition"
         >
           <X className="w-4 h-4" />
         </button>
 
         {/* Modal Header */}
         <div className="text-center mb-6">
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-tr from-cyan-500/20 to-indigo-500/20 border border-slate-700/80 flex items-center justify-center text-cyan-300 mb-3 shadow-inner">
-            <Sparkles className="w-6 h-6 text-cyan-400" />
-          </div>
+          <DhyaanMudraLogo size={52} className="mx-auto rounded-2xl drop-shadow-lg mb-3" />
           <h2 className="text-xl font-semibold text-white tracking-tight font-serif-display">
             {tab === 'signin' ? 'Welcome to Dhyaan Mudra' : 'Create Your Dhyaan Mudra Sanctuary'}
           </h2>
@@ -93,9 +92,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {isAuthenticating ? (
           <div className="py-12 flex flex-col items-center justify-center text-center space-y-4">
             <div className="relative w-20 h-20 flex items-center justify-center">
-              <div className="absolute inset-0 rounded-full bg-cyan-500/20 animate-ping" />
-              <div className="relative w-16 h-16 rounded-full bg-gradient-to-tr from-cyan-500 to-indigo-500 flex items-center justify-center shadow-lg shadow-cyan-500/30 animate-pulse">
-                <Cloud className="w-8 h-8 text-slate-950" />
+              <div className="absolute inset-0 rounded-full bg-emerald-500/20 animate-ping" />
+              <div className="relative w-16 h-16 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-950/40 animate-pulse">
+                <Cloud className="w-8 h-8 text-white" />
               </div>
             </div>
             <div>
@@ -108,24 +107,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {/* Error Message */}
             {authError && (
               <div className="mb-4 p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-start gap-2 text-rose-300 text-xs">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span className="flex-1">{authError}</span>
-                <button onClick={clearAuthError} className="text-rose-400 hover:text-white">
-                  <X className="w-3.5 h-3.5" />
-                </button>
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+                <span>{authError}</span>
               </div>
             )}
 
-            {/* Google Sign In Button */}
+            {/* Google One-Click Button */}
             <button
               type="button"
               onClick={handleGoogleSignIn}
-              className="w-full py-3 px-4 rounded-2xl bg-slate-900 border border-slate-700/80 hover:border-cyan-400/60 hover:bg-slate-800 text-white font-medium text-xs sm:text-sm flex items-center justify-center gap-3 transition shadow-md active:scale-98"
+              disabled={isAuthenticating}
+              className="w-full py-2.5 px-4 rounded-xl bg-slate-900 border border-slate-700/80 hover:bg-slate-800 hover:border-slate-600 text-white font-medium text-xs flex items-center justify-center gap-2.5 transition active:scale-98 shadow-sm"
             >
-              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+              <svg className="w-4 h-4" viewBox="0 0 24 24">
                 <path
                   fill="#4285F4"
-                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17Z"
+                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.15Z"
                 />
                 <path
                   fill="#34A853"
@@ -146,15 +143,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {/* Divider */}
             <div className="relative my-4 flex items-center justify-center">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-800" />
+                <div className="w-full border-t border-emerald-950/80" />
               </div>
-              <span className="relative px-3 bg-[#0a0d13] text-[11px] font-mono uppercase tracking-wider text-slate-500">
+              <span className="relative px-3 bg-[#08150f] text-[11px] font-mono uppercase tracking-wider text-slate-500">
                 Or with email
               </span>
             </div>
 
             {/* Tabs: Sign In / Create Account */}
-            <div className="flex rounded-xl bg-slate-950 p-1 mb-4 border border-slate-800/80">
+            <div className="flex rounded-xl bg-[#06120c] p-1 mb-4 border border-emerald-950/80">
               <button
                 type="button"
                 onClick={() => {
@@ -163,7 +160,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 }}
                 className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition ${
                   tab === 'signin'
-                    ? 'bg-slate-800 text-white font-semibold shadow-sm'
+                    ? 'bg-emerald-950/80 text-white font-semibold shadow-sm'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -177,7 +174,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 }}
                 className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition ${
                   tab === 'signup'
-                    ? 'bg-slate-800 text-white font-semibold shadow-sm'
+                    ? 'bg-emerald-950/80 text-white font-semibold shadow-sm'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -200,7 +197,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       placeholder="e.g. Alex"
                       value={displayName}
                       onChange={e => setDisplayName(e.target.value)}
-                      className="w-full py-2.5 pl-10 pr-4 rounded-xl bg-slate-900/80 border border-slate-800 focus:border-cyan-400 text-white text-xs placeholder:text-slate-600 focus:outline-none transition"
+                      className="w-full py-2.5 pl-10 pr-4 rounded-xl bg-[#0d2217] border border-emerald-950/80 focus:border-emerald-400 text-white text-xs placeholder:text-slate-600 focus:outline-none transition"
                     />
                   </div>
                 </div>
@@ -218,7 +215,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     placeholder="name@domain.com"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
-                    className="w-full py-2.5 pl-10 pr-4 rounded-xl bg-slate-900/80 border border-slate-800 focus:border-cyan-400 text-white text-xs placeholder:text-slate-600 focus:outline-none transition"
+                    className="w-full py-2.5 pl-10 pr-4 rounded-xl bg-[#0d2217] border border-emerald-950/80 focus:border-emerald-400 text-white text-xs placeholder:text-slate-600 focus:outline-none transition"
                   />
                 </div>
               </div>
@@ -236,7 +233,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     placeholder="At least 6 characters"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
-                    className="w-full py-2.5 pl-10 pr-10 rounded-xl bg-slate-900/80 border border-slate-800 focus:border-cyan-400 text-white text-xs placeholder:text-slate-600 focus:outline-none transition"
+                    className="w-full py-2.5 pl-10 pr-10 rounded-xl bg-[#0d2217] border border-emerald-950/80 focus:border-emerald-400 text-white text-xs placeholder:text-slate-600 focus:outline-none transition"
                   />
                   <button
                     type="button"
@@ -251,7 +248,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="submit"
                 disabled={isAuthenticating}
-                className="w-full py-2.5 mt-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-slate-950 font-semibold text-xs transition active:scale-98 shadow-md shadow-cyan-500/20 flex items-center justify-center gap-1.5"
+                className="w-full py-2.5 mt-2 rounded-xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs transition active:scale-98 shadow-md shadow-emerald-950/40 flex items-center justify-center gap-1.5"
               >
                 <span>{tab === 'signin' ? 'Sign In to Cloud' : 'Create Cloud Sanctuary'}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -259,13 +256,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </form>
 
             {/* Offline / Guest Mode Option */}
-            <div className="mt-5 pt-4 border-t border-slate-800/80 text-center">
+            <div className="mt-5 pt-4 border-t border-emerald-950/80 text-center">
               <button
                 type="button"
                 onClick={handleGuest}
-                className="w-full py-2 px-3 rounded-xl bg-slate-950/60 border border-slate-800/60 hover:border-slate-700 text-slate-400 hover:text-slate-200 text-xs flex items-center justify-center gap-2 transition"
+                className="w-full py-2 px-3 rounded-xl bg-[#0a1a12]/80 border border-emerald-950 hover:border-emerald-800 text-slate-400 hover:text-slate-200 text-xs flex items-center justify-center gap-2 transition"
               >
-                <HardDrive className="w-3.5 h-3.5 text-indigo-400" />
+                <HardDrive className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Continue in Offline Guest Mode (IndexedDB)</span>
               </button>
               <p className="text-[10px] text-slate-500 mt-1.5">

@@ -21,8 +21,8 @@ interface AuthContextType {
   authError: string | null;
   migrationMessage: string | null;
   signInWithGoogle: () => Promise<void>;
-  signInWithEmail: (email: string, pass: string) => Promise<void>;
-  signUpWithEmail: (email: string, pass: string, name?: string) => Promise<void>;
+  signInWithEmail: (email: string, pass: string) => Promise<boolean>;
+  signUpWithEmail: (email: string, pass: string, name?: string) => Promise<boolean>;
   signOut: () => Promise<void>;
   continueAsGuest: () => void;
   clearAuthError: () => void;
@@ -155,7 +155,9 @@ export const AuthProvider: React.FC<{
         if (migratedSessions > 0) {
           setMigrationMessage(`Synchronized ${migratedSessions} practice records to your cloud profile.`);
         }
+        return true;
       }
+      return false;
     } catch (err: any) {
       console.error('Email Sign-In Error:', err);
       if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password') {
@@ -167,6 +169,7 @@ export const AuthProvider: React.FC<{
       } else {
         setAuthError(err.message || 'Sign in failed. Please check your credentials.');
       }
+      return false;
     } finally {
       setIsAuthenticating(false);
     }
@@ -200,7 +203,9 @@ export const AuthProvider: React.FC<{
         if (migratedSessions > 0 || migratedCustoms > 0) {
           setMigrationMessage(`Your existing routines & streak were synced to your new cloud account.`);
         }
+        return true;
       }
+      return false;
     } catch (err: any) {
       console.error('Email Sign-Up Error:', err);
       if (err.code === 'auth/email-already-in-use') {
@@ -212,6 +217,7 @@ export const AuthProvider: React.FC<{
       } else {
         setAuthError(err.message || 'Registration failed. Please try again.');
       }
+      return false;
     } finally {
       setIsAuthenticating(false);
     }
