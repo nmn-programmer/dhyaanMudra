@@ -1,18 +1,23 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { 
-  auth, 
-  googleProvider, 
-  signInWithPopup, 
-  signInWithEmailAndPassword, 
-  createUserWithEmailAndPassword, 
-  firebaseSignOut, 
-  updateProfile, 
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback, ReactNode } from 'react';
+import {
+  auth,
+  googleProvider,
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  firebaseSignOut,
+  updateProfile,
   onAuthStateChanged,
-  User 
+  User
 } from '../firebase/firebase';
-import { AuthUser } from '../types/breathwork';
+import { AppSettings, AuthUser, Technique, UserStats } from '../types/breathwork';
 import { cloudSync } from '../services/cloudSyncService';
-import { saveSettings, saveCustomTechniques } from '../utils/storage';
+
+export interface CloudPulledPayload {
+  settings?: AppSettings;
+  customTechniques?: Technique[];
+  stats?: UserStats;
+}
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -20,28 +25,42 @@ interface AuthContextType {
   isAuthenticating: boolean;
   authError: string | null;
   migrationMessage: string | null;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<boolean>;
   signInWithEmail: (email: string, pass: string) => Promise<boolean>;
   signUpWithEmail: (email: string, pass: string, name?: string) => Promise<boolean>;
   signOut: () => Promise<void>;
   continueAsGuest: () => void;
   clearAuthError: () => void;
   clearMigrationMessage: () => void;
+  registerCloudDataHandler: (handler: (data: CloudPulledPayload) => void) => () => void;
 }
 
 const GUEST_KEY = 'aetheria_guest_mode_active';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider: React.FC<{ 
-  children: ReactNode;
-  onCloudDataPulled?: (data: { settings?: any; customTechniques?: any; stats?: any }) => void;
-}> = ({ children, onCloudDataPulled }) => {
+export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [migrationMessage, setMigrationMessage] = useState<string | null>(null);
+
+  const cloudHandlerRef = useRef<((data: CloudPulledPayload) => void) | null>(null);
+  const latestCloudDataRef = useRef<CloudPulledPayload | null>(null);
+
+  const registerCloudDataHandler = useCallback((handler: (data: CloudPulledPayload) => void) => {
+    cloudHandlerRef.current = handler;
+    if (latestCloudDataRef.current) {
+      handler(latestCloudDataRef.current);
+      latestCloudDataRef.current = null;
+    }
+    return () => {
+      if (cloudHandlerRef.current === handler) {
+        cloudHandlerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: User | null) => {
@@ -59,43 +78,31 @@ export const AuthProvider: React.FC<{
         cloudSync.setUser(authUser);
         localStorage.removeItem(GUEST_KEY);
 
-        // Pull latest cloud data
         const cloudData = await cloudSync.pullUserDataFromCloud(firebaseUser.uid);
-        if (cloudData && onCloudDataPulled) {
-          onCloudDataPulled(cloudData);
+        if (cloudData) {
+          if (cloudHandlerRef.current) {
+            cloudHandlerRef.current(cloudData);
+          } else {
+            latestCloudDataRef.current = cloudData;
+          }
         }
       } else {
-        // Check if explicitly marked guest
-        const isGuest = localStorage.getItem(GUEST_KEY) === 'true';
-        if (isGuest) {
-          const guestUser: AuthUser = {
-            uid: 'guest_local_user',
-            email: null,
-            displayName: 'Guest Practitioner',
-            photoURL: null,
-            isGuest: true,
-          };
-          setUser(guestUser);
-          cloudSync.setUser(null);
-        } else {
-          // Default to guest if no auth yet
-          setUser({
-            uid: 'guest_local_user',
-            email: null,
-            displayName: 'Guest Practitioner',
-            photoURL: null,
-            isGuest: true,
-          });
-          cloudSync.setUser(null);
-        }
+        setUser({
+          uid: 'guest_local_user',
+          email: null,
+          displayName: 'Guest Practitioner',
+          photoURL: null,
+          isGuest: true,
+        });
+        cloudSync.setUser(null);
       }
       setLoading(false);
     });
 
     return () => unsubscribe();
-  }, [onCloudDataPulled]);
+  }, []);
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = async (): Promise<boolean> => {
     setIsAuthenticating(true);
     setAuthError(null);
     try {
@@ -113,27 +120,34 @@ export const AuthProvider: React.FC<{
         cloudSync.setUser(authUser);
         localStorage.removeItem(GUEST_KEY);
 
-        // Migrate any offline guest sessions/custom patterns to cloud
         const { migratedSessions, migratedCustoms } = await cloudSync.migrateGuestDataToCloud(authUser);
         if (migratedSessions > 0 || migratedCustoms > 0) {
-          setMigrationMessage(`Merged ${migratedSessions} offline session(s) & custom patterns into your cloud account.`);
+          setMigrationMessage(`Synced ${migratedSessions} offline session(s) and custom rhythms to your cloud account.`);
         }
+
+        const cloudData = await cloudSync.pullUserDataFromCloud(authUser.uid);
+        if (cloudData && cloudHandlerRef.current) {
+          cloudHandlerRef.current(cloudData);
+        }
+        return true;
       }
-    } catch (err: any) {
-      console.error('Google Sign-In Error:', err);
-      if (err.code === 'auth/popup-closed-by-user') {
+      return false;
+    } catch (err: unknown) {
+      const authErr = err as { code?: string; message?: string };
+      if (authErr.code === 'auth/popup-closed-by-user') {
         setAuthError('Sign-in popup was closed before completing.');
-      } else if (err.code === 'auth/cancelled-popup-request') {
+      } else if (authErr.code === 'auth/cancelled-popup-request') {
         setAuthError('Sign-in was cancelled.');
       } else {
-        setAuthError(err.message || 'Unable to sign in with Google. Please try again.');
+        setAuthError(authErr.message || 'Unable to sign in with Google. Please try again.');
       }
+      return false;
     } finally {
       setIsAuthenticating(false);
     }
   };
 
-  const signInWithEmail = async (email: string, pass: string) => {
+  const signInWithEmail = async (email: string, pass: string): Promise<boolean> => {
     setIsAuthenticating(true);
     setAuthError(null);
     try {
@@ -155,19 +169,24 @@ export const AuthProvider: React.FC<{
         if (migratedSessions > 0) {
           setMigrationMessage(`Synchronized ${migratedSessions} practice records to your cloud profile.`);
         }
+
+        const cloudData = await cloudSync.pullUserDataFromCloud(authUser.uid);
+        if (cloudData && cloudHandlerRef.current) {
+          cloudHandlerRef.current(cloudData);
+        }
         return true;
       }
       return false;
-    } catch (err: any) {
-      console.error('Email Sign-In Error:', err);
-      if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password') {
+    } catch (err: unknown) {
+      const authErr = err as { code?: string; message?: string };
+      if (authErr.code === 'auth/invalid-credential' || authErr.code === 'auth/user-not-found' || authErr.code === 'auth/wrong-password') {
         setAuthError('Incorrect email or password.');
-      } else if (err.code === 'auth/invalid-email') {
+      } else if (authErr.code === 'auth/invalid-email') {
         setAuthError('Please enter a valid email address.');
-      } else if (err.code === 'auth/too-many-requests') {
+      } else if (authErr.code === 'auth/too-many-requests') {
         setAuthError('Too many failed attempts. Please wait a moment.');
       } else {
-        setAuthError(err.message || 'Sign in failed. Please check your credentials.');
+        setAuthError(authErr.message || 'Sign in failed. Please check your credentials.');
       }
       return false;
     } finally {
@@ -175,7 +194,7 @@ export const AuthProvider: React.FC<{
     }
   };
 
-  const signUpWithEmail = async (email: string, pass: string, name?: string) => {
+  const signUpWithEmail = async (email: string, pass: string, name?: string): Promise<boolean> => {
     setIsAuthenticating(true);
     setAuthError(null);
     try {
@@ -184,7 +203,9 @@ export const AuthProvider: React.FC<{
         if (name && name.trim()) {
           try {
             await updateProfile(result.user, { displayName: name.trim() });
-          } catch {}
+          } catch {
+            // Ignore profile display name update error
+          }
         }
 
         const authUser: AuthUser = {
@@ -201,21 +222,21 @@ export const AuthProvider: React.FC<{
 
         const { migratedSessions, migratedCustoms } = await cloudSync.migrateGuestDataToCloud(authUser);
         if (migratedSessions > 0 || migratedCustoms > 0) {
-          setMigrationMessage(`Your existing routines & streak were synced to your new cloud account.`);
+          setMigrationMessage('Your existing routines and streak were synced to your new cloud account.');
         }
         return true;
       }
       return false;
-    } catch (err: any) {
-      console.error('Email Sign-Up Error:', err);
-      if (err.code === 'auth/email-already-in-use') {
+    } catch (err: unknown) {
+      const authErr = err as { code?: string; message?: string };
+      if (authErr.code === 'auth/email-already-in-use') {
         setAuthError('An account with this email already exists. Please sign in instead.');
-      } else if (err.code === 'auth/weak-password') {
+      } else if (authErr.code === 'auth/weak-password') {
         setAuthError('Password should be at least 6 characters.');
-      } else if (err.code === 'auth/invalid-email') {
+      } else if (authErr.code === 'auth/invalid-email') {
         setAuthError('Please enter a valid email address.');
       } else {
-        setAuthError(err.message || 'Registration failed. Please try again.');
+        setAuthError(authErr.message || 'Registration failed. Please try again.');
       }
       return false;
     } finally {
@@ -236,7 +257,7 @@ export const AuthProvider: React.FC<{
         isGuest: true,
       });
       cloudSync.setUser(null);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Sign Out Error:', err);
     } finally {
       setIsAuthenticating(false);
@@ -273,6 +294,7 @@ export const AuthProvider: React.FC<{
         continueAsGuest,
         clearAuthError,
         clearMigrationMessage,
+        registerCloudDataHandler,
       }}
     >
       {children}

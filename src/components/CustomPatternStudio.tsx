@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  X, Plus, Minus, Save, Play, RotateCcw, Sparkles, Sliders, Trash2 
+import {
+  X, Plus, Save, Play, Sliders, Trash2
 } from 'lucide-react';
-import { 
-  Technique, BreathPhaseStep, BreathPhaseType, NervousSystemTarget 
+import {
+  Technique, BreathPhaseStep, BreathPhaseType, NervousSystemTarget
 } from '../types/breathwork';
 import { saveCustomTechniques, loadCustomTechniques } from '../utils/storage';
 
@@ -30,8 +30,7 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
   const [subtitle, setSubtitle] = useState('');
   const [target, setTarget] = useState<NervousSystemTarget>('coherence');
   const [defaultCycles, setDefaultCycles] = useState(6);
-  
-  // Custom step list
+
   const [steps, setSteps] = useState<BreathPhaseStep[]>([
     { type: 'inhale', duration: 4, label: 'Inhale', subLabel: 'Breathe in through nose' },
     { type: 'hold-in', duration: 4, label: 'Hold', subLabel: 'Suspension at full volume' },
@@ -48,6 +47,15 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
       setSavedCustomList(loadCustomTechniques());
     }
   }, [existingCustoms]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -80,7 +88,7 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
   };
 
   const handleRemoveStep = (index: number) => {
-    if (steps.length <= 2) return; // Keep at least inhale + exhale
+    if (steps.length <= 2) return;
     setSteps(prev => prev.filter((_, i) => i !== index));
   };
 
@@ -125,69 +133,80 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
     }
   };
 
-  // Color mapper for phase step pill
-  const getPhaseColor = (type: BreathPhaseType) => {
+  const getPhaseClasses = (type: BreathPhaseType) => {
     switch (type) {
-      case 'inhale': return 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
-      case 'micro-inhale': return 'bg-teal-500/15 border-teal-500/40 text-teal-300';
-      case 'hold-in': return 'bg-amber-500/15 border-amber-500/40 text-amber-300';
-      case 'exhale': return 'bg-emerald-600/15 border-emerald-600/40 text-emerald-200';
-      case 'hold-out': return 'bg-stone-500/15 border-stone-500/40 text-stone-300';
-      default: return 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+      case 'inhale':
+        return 'bg-[var(--accent-soft)] border-[var(--border-strong)]';
+      case 'micro-inhale':
+        return 'bg-[var(--teal-soft)] border-[var(--border-strong)]';
+      case 'hold-in':
+        return 'bg-[var(--contrast-soft)] border-[var(--contrast)]/40';
+      case 'exhale':
+        return 'bg-[var(--accent-soft)] border-[var(--border-hairline)]';
+      case 'hold-out':
+      default:
+        return 'bg-[var(--surface-subtle)] border-[var(--border-hairline)]';
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div 
-        className="w-full max-w-xl max-h-[92vh] overflow-y-auto no-scrollbar rounded-3xl bg-[#08150f] border border-emerald-950 text-slate-200 shadow-2xl p-5 sm:p-7 relative flex flex-col justify-between"
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-5 bg-[var(--scrim)] backdrop-blur-md"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Custom pattern studio"
+    >
+      <div
+        className="w-full max-w-xl max-h-[92dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-2xl p-5 sm:p-7 relative flex flex-col justify-between animate-sheet-in"
         onClick={e => e.stopPropagation()}
       >
         <div>
           {/* Header */}
-          <div className="flex items-center justify-between pb-4 mb-4 border-b border-emerald-950">
+          <div className="flex items-center justify-between pb-4 mb-4 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 flex items-center justify-center text-emerald-400">
+              <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center text-[var(--accent)]">
                 <Sliders className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-lg font-semibold text-white">Custom Pattern Studio</h2>
-                <p className="text-xs text-slate-400 font-mono">Design &amp; test your somatic rhythm</p>
+                <h2 className="text-lg font-semibold text-[var(--ink-primary)]">Custom Pattern Studio</h2>
+                <p className="text-xs text-[var(--ink-secondary)]">Design and calibrate your own breathing rhythm</p>
               </div>
             </div>
-            <button 
+            <button
+              type="button"
               onClick={onClose}
-              className="p-2 rounded-full bg-[#0d2217] text-slate-400 hover:text-white transition"
+              aria-label="Close pattern studio"
+              className="w-10 h-10 rounded-full bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center justify-center transition"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           <form onSubmit={handleSave} className="space-y-4">
-            {/* Name & Target */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-mono uppercase text-slate-400 mb-1">
+                <label className="block text-xs font-mono uppercase text-[var(--ink-secondary)] mb-1">
                   Routine Name
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. My Evening Flow"
+                  placeholder="e.g. Evening Unwind"
                   value={name}
                   onChange={e => setName(e.target.value)}
-                  className="w-full py-2 px-3 rounded-xl bg-[#0d2217] border border-emerald-950 focus:border-emerald-400 text-white text-xs placeholder:text-slate-600 focus:outline-none transition"
+                  className="w-full min-h-[40px] py-2 px-3 rounded-xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] focus:border-[var(--accent)] text-[var(--ink-primary)] text-xs sm:text-sm placeholder:text-[var(--ink-muted)] focus:outline-none transition"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-mono uppercase text-slate-400 mb-1">
+                <label className="block text-xs font-mono uppercase text-[var(--ink-secondary)] mb-1">
                   Physiological Target
                 </label>
                 <select
                   value={target}
                   onChange={e => setTarget(e.target.value as NervousSystemTarget)}
-                  className="w-full py-2 px-3 rounded-xl bg-[#0d2217] border border-emerald-950 focus:border-emerald-400 text-white text-xs focus:outline-none transition capitalize"
+                  className="w-full min-h-[40px] py-2 px-3 rounded-xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] focus:border-[var(--accent)] text-[var(--ink-primary)] text-xs sm:text-sm focus:outline-none transition capitalize"
                 >
                   <option value="coherence">Heart Coherence (Balance)</option>
                   <option value="down-regulation">Parasympathetic (Calm)</option>
@@ -196,27 +215,50 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
               </div>
             </div>
 
-            {/* Pattern Blueprint Visual Bar */}
-            <div className="p-4 rounded-2xl bg-[#0d2217]/60 border border-emerald-950 space-y-2">
+            <div>
+              <label className="block text-xs font-mono uppercase text-[var(--ink-secondary)] mb-1">
+                Short Note (Optional)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Pre-sleep nasal cadence"
+                value={subtitle}
+                onChange={e => setSubtitle(e.target.value)}
+                className="w-full min-h-[40px] py-2 px-3 rounded-xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] focus:border-[var(--accent)] text-[var(--ink-primary)] text-xs sm:text-sm placeholder:text-[var(--ink-muted)] focus:outline-none transition"
+              />
+            </div>
+
+            {/* Proportional Blueprint Bar */}
+            <div className="p-3.5 rounded-2xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-mono text-slate-400 uppercase tracking-wider">Cycle Architecture</span>
-                <span className="font-mono font-bold text-emerald-300">{totalCycleSeconds}s Complete Cycle</span>
+                <span className="font-mono text-[var(--ink-secondary)] uppercase tracking-wider">Cycle Architecture</span>
+                <span className="font-mono tabular-nums font-bold text-[var(--accent-ink)]">
+                  {totalCycleSeconds}s Complete Cycle
+                </span>
               </div>
 
-              <div className="w-full h-3 rounded-full bg-[#06120c] overflow-hidden flex border border-emerald-950">
+              <div className="w-full h-3 rounded-full bg-[var(--surface-subtle)] overflow-hidden flex border border-[var(--border-hairline)]">
                 {steps.map((s, idx) => (
                   <div
                     key={idx}
                     style={{ width: `${(s.duration / totalCycleSeconds) * 100}%` }}
-                    className={`h-full ${s.type === 'inhale' ? 'bg-emerald-500' : s.type === 'hold-in' ? 'bg-amber-500' : s.type === 'exhale' ? 'bg-emerald-600' : 'bg-stone-500'} border-r border-[#08150f] last:border-r-0`}
+                    className={`h-full ${
+                      s.type === 'inhale'
+                        ? 'bg-[var(--accent)]'
+                        : s.type === 'hold-in'
+                          ? 'bg-[var(--contrast)]'
+                          : s.type === 'exhale'
+                            ? 'bg-emerald-600 dark:bg-emerald-400'
+                            : 'bg-[var(--ink-muted)]'
+                    } border-r border-[var(--surface)] last:border-r-0`}
                   />
                 ))}
               </div>
             </div>
 
-            {/* Step Duration Steppers */}
+            {/* Phase Durations */}
             <div className="space-y-2.5">
-              <label className="block text-xs font-mono uppercase text-slate-400">
+              <label className="block text-xs font-mono uppercase text-[var(--ink-secondary)]">
                 Phase Durations (Seconds)
               </label>
 
@@ -224,40 +266,42 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
                 {steps.map((step, idx) => (
                   <div
                     key={idx}
-                    className={`p-3 rounded-2xl border flex items-center justify-between ${getPhaseColor(step.type)}`}
+                    className={`p-3 rounded-2xl border flex items-center justify-between gap-2 ${getPhaseClasses(step.type)}`}
                   >
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-6 h-6 rounded-lg bg-black/40 flex items-center justify-center font-mono text-xs font-bold">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-6 h-6 rounded-lg bg-[var(--surface)] text-[var(--ink-primary)] flex items-center justify-center font-mono tabular-nums text-xs font-bold shrink-0">
                         {idx + 1}
                       </span>
-                      <div>
+                      <div className="min-w-0">
                         <input
                           type="text"
                           value={step.label}
                           onChange={e => handleUpdateLabel(idx, e.target.value)}
-                          className="bg-transparent text-xs font-semibold text-white focus:outline-none focus:border-b border-emerald-400"
+                          className="bg-transparent text-xs sm:text-sm font-semibold text-[var(--ink-primary)] focus:outline-none focus:border-b border-[var(--accent)] w-full"
                         />
-                        <span className="block text-[10px] text-slate-400 font-mono capitalize">
+                        <span className="block text-[11px] text-[var(--ink-secondary)] font-mono capitalize">
                           {step.type.replace('-', ' ')}
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() => handleUpdateDuration(idx, -1)}
-                        className="w-7 h-7 rounded-lg bg-black/40 hover:bg-black/60 flex items-center justify-center text-white active:scale-90 transition font-bold"
+                        aria-label={`Decrease ${step.label} duration`}
+                        className="w-8 h-8 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--ink-primary)] active:scale-90 transition font-bold"
                       >
                         -
                       </button>
-                      <span className="w-8 text-center font-mono font-bold text-sm text-white">
+                      <span className="w-8 text-center font-mono tabular-nums font-bold text-sm text-[var(--ink-primary)]">
                         {step.duration}s
                       </span>
                       <button
                         type="button"
                         onClick={() => handleUpdateDuration(idx, 1)}
-                        className="w-7 h-7 rounded-lg bg-black/40 hover:bg-black/60 flex items-center justify-center text-white active:scale-90 transition font-bold"
+                        aria-label={`Increase ${step.label} duration`}
+                        className="w-8 h-8 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--ink-primary)] active:scale-90 transition font-bold"
                       >
                         +
                       </button>
@@ -266,7 +310,8 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
                         <button
                           type="button"
                           onClick={() => handleRemoveStep(idx)}
-                          className="p-1 text-slate-500 hover:text-rose-400 transition ml-1"
+                          aria-label={`Remove ${step.label} phase`}
+                          className="p-1.5 text-[var(--ink-muted)] hover:text-rose-500 transition"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -280,7 +325,7 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
                 <button
                   type="button"
                   onClick={handleAddHoldOut}
-                  className="w-full py-2 rounded-xl border border-dashed border-emerald-900 hover:border-emerald-600 text-xs text-slate-400 hover:text-emerald-300 transition flex items-center justify-center gap-1.5"
+                  className="w-full min-h-[40px] py-2 rounded-xl border border-dashed border-[var(--border-strong)] text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--accent-ink)] transition flex items-center justify-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Exhale Pause Step (Hold Empty)</span>
@@ -289,18 +334,18 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
             </div>
 
             {/* Default Cycles */}
-            <div className="flex items-center justify-between p-3 rounded-2xl bg-[#0d2217]/50 border border-emerald-950">
-              <span className="text-xs text-slate-300">Default Target Cycles</span>
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)]">
+              <span className="text-xs font-medium text-[var(--ink-secondary)]">Default Target Cycles</span>
+              <div className="flex items-center gap-1.5">
                 {[4, 6, 8, 12].map(c => (
                   <button
                     key={c}
                     type="button"
                     onClick={() => setDefaultCycles(c)}
-                    className={`py-1 px-2.5 rounded-lg text-xs font-mono transition ${
-                      defaultCycles === c 
-                        ? 'bg-emerald-600 text-white font-bold' 
-                        : 'bg-[#06120c] border border-emerald-950 text-slate-400 hover:text-white'
+                    className={`min-h-[32px] py-1 px-2.5 rounded-lg text-xs font-mono tabular-nums border transition ${
+                      defaultCycles === c
+                        ? 'bg-[var(--accent)] border-transparent text-white font-bold'
+                        : 'bg-[var(--surface)] border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
                     {c}c
@@ -309,42 +354,41 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
               </div>
             </div>
 
-            {/* Actions */}
             <button
               type="submit"
-              className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-98 shadow-lg shadow-emerald-950/40"
+              className="w-full min-h-[46px] py-3 rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] shadow-[var(--shadow-cta)]"
             >
               <Save className="w-4 h-4" />
               <span>Save &amp; Begin Practice</span>
             </button>
           </form>
 
-          {/* Saved Custom Routines List */}
+          {/* Saved Custom Protocols */}
           {savedCustomList.length > 0 && (
-            <div className="mt-6 pt-4 border-t border-emerald-950/60">
-              <h3 className="text-xs font-mono uppercase tracking-wider text-slate-400 mb-2">
-                Your Saved Custom Protocols ({savedCustomList.length})
+            <div className="mt-6 pt-4 border-t border-[var(--border-hairline)]">
+              <h3 className="text-xs font-mono uppercase tracking-wider text-[var(--ink-muted)] mb-2">
+                Saved Custom Rhythms ({savedCustomList.length})
               </h3>
               <div className="space-y-2">
                 {savedCustomList.map(item => (
                   <div
                     key={item.id}
-                    className="p-3 rounded-xl bg-[#0d2217]/70 border border-emerald-950 flex items-center justify-between"
+                    className="p-3 rounded-xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] flex items-center justify-between gap-2"
                   >
-                    <div>
-                      <div className="text-xs font-medium text-white">{item.name}</div>
-                      <div className="text-[10px] text-slate-400 font-mono">
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-medium text-[var(--ink-primary)] truncate">{item.name}</div>
+                      <div className="text-[11px] text-[var(--ink-muted)] font-mono tabular-nums">
                         {item.steps.map(s => `${s.duration}s`).join('-')} ({item.target})
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => {
                           if (onSelectAndStart) onSelectAndStart(item);
                           onClose();
                         }}
-                        className="py-1 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-1 transition"
+                        className="py-1.5 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-medium flex items-center gap-1 transition"
                       >
                         <Play className="w-3 h-3 fill-current" />
                         <span>Practice</span>
@@ -352,7 +396,8 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
                       <button
                         type="button"
                         onClick={() => handleDeleteSaved(item.id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-400 transition"
+                        aria-label={`Delete ${item.name}`}
+                        className="p-1.5 text-[var(--ink-muted)] hover:text-rose-500 transition"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

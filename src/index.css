@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
@@ -6,21 +7,155 @@
     --sab: env(safe-area-inset-bottom, 0px);
     --sal: env(safe-area-inset-left, 0px);
     --sar: env(safe-area-inset-right, 0px);
+
+    /* Sage Daylight (Light Theme) */
+    --canvas: #eef4ef;
+    --canvas-elevated: #f6faf6;
+    --surface: #ffffff;
+    --surface-hover: #f2f7f3;
+    --surface-subtle: #e2ebe4;
+    --surface-active: #dff0e6;
+    --border-hairline: rgba(15, 42, 29, 0.1);
+    --border-strong: rgba(4, 120, 87, 0.35);
+
+    --ink-primary: #0f2419;
+    --ink-secondary: #3e584a;
+    --ink-muted: #5c7668;
+
+    --accent: #047857;
+    --accent-hover: #065f46;
+    --accent-soft: rgba(4, 120, 87, 0.11);
+    --accent-ink: #065f46;
+
+    --contrast: #c2610c;
+    --contrast-soft: rgba(194, 97, 12, 0.12);
+    --teal: #0d9488;
+    --teal-soft: rgba(13, 148, 136, 0.12);
+
+    --shadow-card: 0 1px 3px rgba(15, 36, 25, 0.05), 0 8px 24px -8px rgba(15, 36, 25, 0.07);
+    --shadow-cta: 0 10px 26px -6px rgba(4, 120, 87, 0.32);
+    --scrim: rgba(12, 28, 19, 0.42);
+  }
+
+  .dark {
+    /* Botanical Green Dark Theme */
+    --canvas: #06130d;
+    --canvas-elevated: #091a12;
+    --surface: #0c1f16;
+    --surface-hover: #122a1e;
+    --surface-subtle: #10251b;
+    --surface-active: #123323;
+    --border-hairline: rgba(110, 231, 183, 0.13);
+    --border-strong: rgba(52, 211, 153, 0.42);
+
+    --ink-primary: #f2f7f4;
+    --ink-secondary: #a3bdb0;
+    --ink-muted: #769484;
+
+    --accent: #10b981;
+    --accent-hover: #34d399;
+    --accent-soft: rgba(16, 185, 129, 0.16);
+    --accent-ink: #6ee7b7;
+
+    --contrast: #f59e0b;
+    --contrast-soft: rgba(245, 158, 11, 0.16);
+    --teal: #2dd4bf;
+    --teal-soft: rgba(45, 212, 191, 0.16);
+
+    --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.28), 0 12px 32px -12px rgba(0, 0, 0, 0.45);
+    --shadow-cta: 0 12px 30px -6px rgba(16, 185, 129, 0.35);
+    --scrim: rgba(2, 8, 5, 0.72);
   }
 
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--canvas);
+    color: var(--ink-primary);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     touch-action: manipulation;
     user-select: none;
     -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
+    transition: background-color 260ms cubic-bezier(0.16, 1, 0.3, 1), color 200ms ease;
   }
 }
 
 .font-serif-display {
   font-family: 'Playfair Display', Georgia, serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth Apple-grade easing */
+.ease-apple {
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* GPU/CPU-cheap CSS Grid Accordion for Bento Categories */
+.bento-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease;
+}
+
+.bento-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.bento-accordion-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Smooth view/drawer transitions (compositor-only) */
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes drawerSlideLeft {
+  from {
+    opacity: 0;
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fadeInScale {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-sheet-in {
+  animation: sheetSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-drawer-left {
+  animation: drawerSlideLeft 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-fade-scale {
+  animation: fadeInScale 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Hide scrollbar while keeping scrollability */
@@ -34,8 +169,17 @@
 
 /* Safe area padding utilities */
 .pt-safe {
-  padding-top: max(1rem, env(safe-area-inset-top, 0px));
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
 }
 .pb-safe {
-  padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

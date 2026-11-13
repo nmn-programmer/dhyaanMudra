@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  X, AlertTriangle, CheckCircle2, Info, Sparkles, HeartPulse, 
-  Brain, Clock, Repeat, Play, ShieldAlert, Waves, Compass,
-  Plus, Trash2, History, BookmarkCheck
+import {
+  X, AlertTriangle, CheckCircle2, Info, HeartPulse,
+  Brain, Clock, Repeat, Play, Plus, Trash2, History, BookmarkCheck
 } from 'lucide-react';
 import { Technique } from '../types/breathwork';
-import { 
-  loadCyclePreferences, 
-  saveTechniqueCyclePreference, 
+import {
+  loadCyclePreferences,
+  saveTechniqueCyclePreference,
   addCustomCyclePreset,
   removeCustomCyclePreset
 } from '../utils/storage';
@@ -43,11 +42,19 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
     }
   }, [technique]);
 
+  useEffect(() => {
+    if (!technique) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [technique, onClose]);
+
   if (!technique) return null;
 
   const totalCycleSeconds = technique.steps.reduce((acc, s) => acc + s.duration, 0);
 
-  // Time formatted helper
   const formatTotalTime = (cycles: number) => {
     if (cycles === 0) return 'Continuous (Open Flow)';
     const totalSecs = Math.round(cycles * totalCycleSeconds);
@@ -80,21 +87,39 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
     setCyclePrefs(updated);
   };
 
-  // Helper for phase color - serene emerald, mint & forest palette
-  const getPhaseColor = (type: string) => {
+  const getPhaseStyle = (type: string) => {
     switch (type) {
       case 'inhale':
-        return { bg: 'bg-emerald-500', border: 'border-emerald-400/50', text: 'text-emerald-300', lightBg: 'bg-emerald-500/15' };
+        return {
+          bar: 'bg-[var(--accent)]',
+          card: 'bg-[var(--accent-soft)] border-[var(--border-strong)]',
+          badge: 'text-[var(--accent-ink)]',
+        };
       case 'micro-inhale':
-        return { bg: 'bg-teal-400', border: 'border-teal-400/50', text: 'text-teal-300', lightBg: 'bg-teal-500/15' };
+        return {
+          bar: 'bg-[var(--teal)]',
+          card: 'bg-[var(--teal-soft)] border-[var(--border-strong)]',
+          badge: 'text-[var(--teal)]',
+        };
       case 'hold-in':
-        return { bg: 'bg-amber-500', border: 'border-amber-400/50', text: 'text-amber-300', lightBg: 'bg-amber-500/15' };
+        return {
+          bar: 'bg-[var(--contrast)]',
+          card: 'bg-[var(--contrast-soft)] border-[var(--contrast)]/35',
+          badge: 'text-[var(--contrast)]',
+        };
       case 'exhale':
-        return { bg: 'bg-emerald-600', border: 'border-emerald-500/50', text: 'text-emerald-200', lightBg: 'bg-emerald-600/15' };
+        return {
+          bar: 'bg-emerald-600 dark:bg-emerald-400',
+          card: 'bg-[var(--accent-soft)] border-[var(--border-hairline)]',
+          badge: 'text-[var(--accent-ink)]',
+        };
       case 'hold-out':
-        return { bg: 'bg-stone-500', border: 'border-stone-400/50', text: 'text-stone-300', lightBg: 'bg-stone-500/15' };
       default:
-        return { bg: 'bg-emerald-600', border: 'border-emerald-400/50', text: 'text-emerald-300', lightBg: 'bg-emerald-500/15' };
+        return {
+          bar: 'bg-[var(--ink-muted)]',
+          card: 'bg-[var(--surface-subtle)] border-[var(--border-hairline)]',
+          badge: 'text-[var(--ink-secondary)]',
+        };
     }
   };
 
@@ -102,42 +127,41 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
   const allPresets = Array.from(new Set([...standardPresets, ...cyclePrefs.customCyclePresets])).sort((a, b) => a - b);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-xl p-0 sm:p-4 animate-in fade-in duration-200">
-      <div 
-        className="w-full sm:max-w-2xl md:max-w-3xl lg:max-w-4xl max-h-[94vh] sm:max-h-[90vh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[#08150f] border border-emerald-950 text-slate-200 shadow-2xl p-5 sm:p-8 relative flex flex-col"
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-md p-0 sm:p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${technique.name} details and cycle settings`}
+    >
+      <div
+        className="w-full sm:max-w-2xl md:max-w-3xl max-h-[92dvh] sm:max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-2xl p-5 sm:p-7 relative flex flex-col animate-sheet-in"
         onClick={e => e.stopPropagation()}
       >
         {/* Header bar */}
-        <div className="flex items-start justify-between gap-4 mb-6 pb-4 border-b border-emerald-950/80">
-          <div>
-            <div className="flex items-center gap-2.5 text-xs sm:text-sm font-mono text-emerald-400 mb-1.5">
+        <div className="flex items-start justify-between gap-4 mb-5 pb-4 border-b border-[var(--border-hairline)]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-[var(--accent-ink)] mb-1.5">
               <span className="capitalize font-semibold">{technique.category}</span>
-              <span>·</span>
-              <span className="text-slate-300">{totalCycleSeconds}s Complete Cycle</span>
-              <span>·</span>
-              <span className="capitalize text-slate-300">{technique.target.replace('-', ' ')}</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[var(--ink-secondary)]">{totalCycleSeconds}s Complete Cycle</span>
+              <span aria-hidden="true">·</span>
+              <span className="capitalize text-[var(--ink-secondary)]">{technique.target.replace('-', ' ')}</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif-display font-bold text-white tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-serif-display font-bold text-[var(--ink-primary)] tracking-tight">
               {technique.name}
             </h2>
-            <p className="text-sm sm:text-base md:text-lg text-slate-300 mt-1.5 leading-relaxed font-sans">
+            <p className="text-sm sm:text-base text-[var(--ink-secondary)] mt-1 leading-relaxed">
               {technique.subtitle}
             </p>
 
-            {/* Outcome tags */}
             {technique.outcomes && technique.outcomes.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-3">
+              <div className="flex flex-wrap gap-1.5 mt-3">
                 {technique.outcomes.map(out => (
-                  <span 
+                  <span
                     key={out}
-                    className="text-xs font-medium tracking-wide uppercase px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300"
+                    className="text-[11px] font-semibold tracking-wide uppercase px-2.5 py-1 rounded-lg bg-[var(--surface-active)] border border-[var(--border-hairline)] text-[var(--accent-ink)]"
                   >
-                    {out === 'sleep' && '🌙 '}
-                    {out === 'calm' && '🧘 '}
-                    {out === 'focus' && '🎯 '}
-                    {out === 'energy' && '⚡ '}
-                    {out === 'coherence' && '🫀 '}
-                    {out === 'capacity' && '🫁 '}
                     {out}
                   </span>
                 ))}
@@ -146,87 +170,91 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-2.5 rounded-full bg-[#0d2217] border border-emerald-950 text-slate-400 hover:text-white hover:bg-emerald-950/60 transition shrink-0"
+            aria-label="Close routine details"
+            className="w-10 h-10 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] flex items-center justify-center transition shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
-            <X className="w-5 h-5 sm:w-6 sm:h-6" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Contraindication Alert if applicable */}
+        {/* Contraindication Alert */}
         {technique.contraindications && technique.contraindications.length > 0 && (
-          <div className="mb-6 rounded-2xl bg-amber-500/10 border border-amber-500/30 p-4 sm:p-5 text-sm sm:text-base text-amber-300 flex items-start gap-3.5 shadow-inner">
-            <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6 text-amber-400 shrink-0 mt-0.5" />
+          <div className="mb-5 rounded-2xl bg-[var(--contrast-soft)] border border-[var(--contrast)]/35 p-4 text-sm text-[var(--ink-primary)] flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-[var(--contrast)] shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <strong className="font-semibold block text-amber-200 text-base sm:text-lg">Medical &amp; Clinical Considerations</strong>
+              <strong className="font-semibold block text-[var(--contrast)] text-sm sm:text-base">
+                Safety &amp; Clinical Advisory
+              </strong>
               {technique.contraindications.map((contra, idx) => (
-                <p key={idx} className="text-amber-300/90 leading-relaxed">{contra}</p>
+                <p key={idx} className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+                  {contra}
+                </p>
               ))}
             </div>
           </div>
         )}
 
-        {/* Biological Mechanism & Clinical Science (ENLARGED TYPOGRAPHY) */}
-        <div className="mb-6 bg-[#0b1c13]/90 border border-emerald-950/90 rounded-3xl p-5 sm:p-6 shadow-lg shadow-emerald-950/20">
-          <div className="flex items-center gap-2.5 mb-3 text-emerald-400">
-            <Brain className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-400" />
-            <h3 className="text-sm sm:text-base md:text-lg font-bold uppercase tracking-wider">
+        {/* Biological Mechanism */}
+        <div className="mb-5 bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] rounded-2xl p-4 sm:p-5">
+          <div className="flex items-center gap-2 mb-2.5 text-[var(--accent-ink)]">
+            <Brain className="w-5 h-5 text-[var(--accent)]" />
+            <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
               Biological &amp; Neurological Mechanism
             </h3>
           </div>
-          <div className="text-sm sm:text-base md:text-lg lg:text-xl text-slate-100 font-sans leading-relaxed tracking-normal p-4 sm:p-5 rounded-2xl bg-[#0d2217] border border-emerald-950/80">
+          <div className="text-sm sm:text-base text-[var(--ink-primary)] leading-relaxed p-3.5 sm:p-4 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)]">
             {technique.science}
           </div>
         </div>
 
-        {/* Proportional Phase Architecture Timeline */}
-        <div className="mb-6 bg-[#0a1a12]/80 border border-emerald-950/80 rounded-3xl p-5 sm:p-6">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-xs sm:text-sm md:text-base font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-              <HeartPulse className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" />
-              <span>Phase Architecture &amp; Pacing</span>
+        {/* Proportional Phase Architecture */}
+        <div className="mb-5 bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] rounded-2xl p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-[var(--ink-secondary)] flex items-center gap-2">
+              <HeartPulse className="w-4 h-4 text-[var(--accent)]" />
+              <span>Phase Architecture</span>
             </h3>
-            <span className="text-xs sm:text-sm font-mono text-emerald-300 font-semibold">
-              {technique.steps.length} Steps · {totalCycleSeconds}s Complete Cycle
+            <span className="text-xs font-mono tabular-nums text-[var(--accent-ink)] font-semibold">
+              {technique.steps.length} Steps · {totalCycleSeconds}s Cycle
             </span>
           </div>
 
-          {/* Proportional Bar */}
-          <div className="w-full h-3.5 sm:h-4 rounded-full bg-[#06120c] overflow-hidden flex mb-4 border border-emerald-950/80 shadow-inner">
+          <div className="w-full h-3 rounded-full bg-[var(--surface-subtle)] overflow-hidden flex mb-3.5 border border-[var(--border-hairline)]">
             {technique.steps.map((step, idx) => {
               const widthPct = Math.max(8, (step.duration / totalCycleSeconds) * 100);
-              const phaseStyle = getPhaseColor(step.type);
+              const style = getPhaseStyle(step.type);
               return (
                 <div
                   key={idx}
                   style={{ width: `${widthPct}%` }}
                   title={`${step.label}: ${step.duration}s`}
-                  className={`${phaseStyle.bg} h-full border-r border-[#08150f] last:border-r-0 transition-all duration-300`}
+                  className={`${style.bar} h-full border-r border-[var(--surface)] last:border-r-0`}
                 />
               );
             })}
           </div>
 
-          {/* Unclipped Step Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
             {technique.steps.map((step, idx) => {
-              const phaseStyle = getPhaseColor(step.type);
+              const style = getPhaseStyle(step.type);
               return (
-                <div 
+                <div
                   key={idx}
-                  className={`rounded-2xl border p-3.5 sm:p-4 flex flex-col justify-between transition ${phaseStyle.lightBg} ${phaseStyle.border}`}
+                  className={`rounded-xl border p-3 flex flex-col justify-between ${style.card}`}
                 >
-                  <div className="flex items-center justify-between text-xs sm:text-sm mb-2">
-                    <span className="font-mono text-xs font-semibold text-slate-400">Step {idx + 1}</span>
-                    <span className={`font-mono font-bold text-sm sm:text-base ${phaseStyle.text}`}>
+                  <div className="flex items-center justify-between text-xs mb-1.5">
+                    <span className="font-mono text-[var(--ink-muted)] font-medium">Step {idx + 1}</span>
+                    <span className={`font-mono tabular-nums font-bold text-sm ${style.badge}`}>
                       {step.duration}s
                     </span>
                   </div>
-                  <div className="text-sm sm:text-base font-semibold text-white mb-1">
+                  <div className="text-sm font-semibold text-[var(--ink-primary)]">
                     {step.label}
                   </div>
                   {step.subLabel && (
-                    <div className="text-xs sm:text-sm text-slate-300/90 leading-relaxed mt-1">
+                    <div className="text-xs text-[var(--ink-secondary)] leading-relaxed mt-1">
                       {step.subLabel}
                     </div>
                   )}
@@ -237,127 +265,128 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
         </div>
 
         {/* Benefits & Application */}
-        <div className="mb-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="bg-[#0a1a12]/50 border border-emerald-950/70 rounded-2xl p-4 sm:p-5">
-            <h4 className="text-sm sm:text-base font-semibold text-emerald-400 mb-3 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" />
+        <div className="mb-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] rounded-2xl p-4">
+            <h4 className="text-sm font-semibold text-[var(--accent-ink)] mb-2.5 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[var(--accent)]" />
               <span>Primary Benefits</span>
             </h4>
-            <ul className="space-y-2 text-xs sm:text-sm md:text-base text-slate-200">
+            <ul className="space-y-1.5 text-xs sm:text-sm text-[var(--ink-secondary)]">
               {technique.pros.map((p, i) => (
-                <li key={i} className="flex items-start gap-2.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 mt-2 shrink-0" />
+                <li key={i} className="flex items-start gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] mt-1.5 shrink-0" />
                   <span className="leading-relaxed">{p}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="bg-[#0a1a12]/50 border border-emerald-950/70 rounded-2xl p-4 sm:p-5">
-            <h4 className="text-sm sm:text-base font-semibold text-slate-300 mb-3 flex items-center gap-2">
-              <Info className="w-4 h-4 sm:w-5 sm:h-5 text-slate-400" />
+          <div className="bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] rounded-2xl p-4">
+            <h4 className="text-sm font-semibold text-[var(--ink-primary)] mb-2.5 flex items-center gap-2">
+              <Info className="w-4 h-4 text-[var(--teal)]" />
               <span>Application &amp; Timing</span>
             </h4>
-            <p className="text-xs sm:text-sm md:text-base text-slate-300 leading-relaxed mb-3">
+            <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed mb-3">
               {technique.description}
             </p>
             {technique.recommendedMinutes && (
-              <div className="text-xs sm:text-sm font-mono text-emerald-300 flex items-center gap-2">
-                <Clock className="w-4 h-4" />
+              <div className="text-xs font-mono tabular-nums text-[var(--accent-ink)] flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5" />
                 <span>Recommended: {technique.recommendedMinutes} minutes daily</span>
               </div>
             )}
           </div>
         </div>
 
-        {/* Practice Cycle Selector & Custom Presets Footer */}
-        <div className="pt-4 border-t border-emerald-950/80 space-y-3.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-              <Repeat className="w-4 h-4 text-emerald-400" />
+        {/* Practice Cycle Selector & Start CTA */}
+        <div className="pt-4 border-t border-[var(--border-hairline)] space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)] flex items-center gap-2">
+              <Repeat className="w-4 h-4 text-[var(--accent)]" />
               <span>Session Target</span>
               {cyclePrefs.techniqueCyclePreferences[technique.id] !== undefined && (
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 flex items-center gap-1">
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded-lg bg-[var(--surface-active)] border border-[var(--border-hairline)] text-[var(--accent-ink)] flex items-center gap-1">
                   <BookmarkCheck className="w-3 h-3" />
                   <span>Remembered</span>
                 </span>
               )}
             </span>
-            <span className="text-xs sm:text-sm md:text-base font-mono text-emerald-300 font-bold">
-              {selectedCycles > 0 ? `${selectedCycles} Cycles (${formatTotalTime(selectedCycles)})` : '∞ Open Flow'}
+            <span className="text-xs sm:text-sm font-mono tabular-nums text-[var(--accent-ink)] font-bold">
+              {selectedCycles > 0 ? `${selectedCycles} Cycles (${formatTotalTime(selectedCycles)})` : 'Open Flow'}
             </span>
           </div>
 
-          {/* Presets Grid */}
           <div className="flex flex-wrap items-center gap-2">
             {allPresets.map(preset => (
               <button
                 key={preset}
                 type="button"
                 onClick={() => handleSelectCycles(preset)}
-                className={`group py-2 px-3 rounded-xl text-xs sm:text-sm font-medium transition flex items-center gap-1.5 ${
+                className={`group min-h-[38px] py-1.5 px-3 rounded-xl text-xs sm:text-sm font-medium border transition flex items-center gap-1.5 ${
                   selectedCycles === preset
-                    ? 'bg-emerald-950/80 border border-emerald-500 text-white font-semibold shadow-md'
-                    : 'bg-[#0d2217] border border-emerald-950 text-slate-300 hover:text-white hover:border-emerald-800'
+                    ? 'bg-[var(--surface-active)] border-[var(--border-strong)] text-[var(--accent-ink)] font-semibold'
+                    : 'bg-[var(--surface-subtle)] border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                 }`}
               >
-                <span>{preset} Cycles</span>
+                <span className="tabular-nums">{preset} Cycles</span>
                 {cyclePrefs.customCyclePresets.includes(preset) && !standardPresets.includes(preset) && (
                   <span
                     onClick={(e) => handleDeletePreset(e, preset)}
                     title="Remove custom preset"
-                    className="opacity-60 group-hover:opacity-100 hover:text-emerald-400 transition ml-1"
+                    className="opacity-60 group-hover:opacity-100 hover:text-rose-500 transition ml-0.5"
                   >
-                    <Trash2 className="w-3 h-3" />
+                    <Trash2 className="w-3.5 h-3.5" />
                   </span>
                 )}
               </button>
             ))}
 
-            {/* Open Flow */}
             <button
               type="button"
               onClick={() => handleSelectCycles(0)}
-              className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-medium transition ${
+              className={`min-h-[38px] py-1.5 px-3 rounded-xl text-xs sm:text-sm font-medium border transition ${
                 selectedCycles === 0
-                  ? 'bg-emerald-950/80 border border-emerald-500 text-white font-semibold shadow-md'
-                  : 'bg-[#0d2217] border border-emerald-950 text-slate-300 hover:text-white'
+                  ? 'bg-[var(--surface-active)] border-[var(--border-strong)] text-[var(--accent-ink)] font-semibold'
+                  : 'bg-[var(--surface-subtle)] border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
-              ∞ Open Flow
+              Open Flow
             </button>
 
-            {/* Add Custom Preset Button */}
             {!isAddingPreset ? (
               <button
                 type="button"
                 onClick={() => setIsAddingPreset(true)}
-                className="py-2 px-2.5 rounded-xl border border-dashed border-emerald-900/80 hover:border-emerald-400 text-slate-400 hover:text-emerald-300 text-xs font-medium flex items-center gap-1 transition"
+                className="min-h-[38px] py-1.5 px-3 rounded-xl border border-dashed border-[var(--border-strong)] text-[var(--ink-secondary)] hover:text-[var(--accent-ink)] text-xs font-medium flex items-center gap-1 transition"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Custom Preset</span>
               </button>
             ) : (
-              <form onSubmit={handleAddPreset} className="flex items-center gap-1.5 bg-[#0d2217] p-1 rounded-xl border border-emerald-500/80">
+              <form
+                onSubmit={handleAddPreset}
+                className="flex items-center gap-1.5 bg-[var(--surface-subtle)] p-1 rounded-xl border border-[var(--border-strong)]"
+              >
                 <input
                   type="number"
                   min="1"
                   max="100"
                   value={newPresetValue}
-                  onChange={e => setNewPresetValue(parseInt(e.target.value) || 1)}
-                  className="w-14 bg-[#06120c] text-white font-mono text-xs px-2 py-1 rounded-lg border border-emerald-950 text-center focus:outline-none focus:border-emerald-400"
+                  onChange={e => setNewPresetValue(parseInt(e.target.value, 10) || 1)}
+                  className="w-14 bg-[var(--surface)] text-[var(--ink-primary)] font-mono tabular-nums text-xs px-2 py-1.5 rounded-lg border border-[var(--border-hairline)] text-center focus:outline-none focus:border-[var(--accent)]"
                   autoFocus
                 />
                 <button
                   type="submit"
-                  className="px-2 py-1 bg-emerald-600 text-white rounded-lg text-xs font-bold hover:bg-emerald-500 transition"
+                  className="px-2.5 py-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-lg text-xs font-semibold transition"
                 >
                   Save
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsAddingPreset(false)}
-                  className="p-1 text-slate-400 hover:text-white"
+                  aria-label="Cancel custom preset"
+                  className="p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -365,12 +394,11 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
             )}
           </div>
 
-          {/* Recently Used Counts if available */}
           {cyclePrefs.recentCycleCounts && cyclePrefs.recentCycleCounts.length > 0 && (
-            <div className="flex items-center gap-2 pt-1">
-              <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
-                <History className="w-3 h-3 text-slate-500" />
-                <span>Recently used:</span>
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <span className="text-[11px] font-mono text-[var(--ink-muted)] flex items-center gap-1">
+                <History className="w-3 h-3" />
+                <span>Recent:</span>
               </span>
               <div className="flex items-center gap-1.5">
                 {cyclePrefs.recentCycleCounts.map(count => (
@@ -378,9 +406,9 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
                     key={count}
                     type="button"
                     onClick={() => handleSelectCycles(count)}
-                    className="text-[11px] font-mono px-2 py-0.5 rounded-lg bg-[#0d2217] border border-emerald-950 text-slate-300 hover:text-white hover:border-emerald-500/50 transition"
+                    className="text-[11px] font-mono tabular-nums px-2.5 py-1 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition"
                   >
-                    {count === 0 ? '∞' : `${count}c`}
+                    {count === 0 ? 'Open' : `${count}c`}
                   </button>
                 ))}
               </div>
@@ -388,13 +416,14 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
           )}
 
           <button
+            type="button"
             onClick={() => {
               onSelectAndStart(technique, selectedCycles);
               onClose();
             }}
-            className="w-full py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm sm:text-base md:text-lg flex items-center justify-center gap-2 shadow-xl shadow-emerald-950/40 active:scale-98 transition mt-2"
+            className="w-full min-h-[48px] py-3 rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-sm sm:text-base flex items-center justify-center gap-2 shadow-[var(--shadow-cta)] active:scale-[0.98] transition mt-1"
           >
-            <Play className="w-5 h-5 fill-current" />
+            <Play className="w-4 h-4 fill-current" />
             <span>Begin {technique.name} ({selectedCycles > 0 ? `${selectedCycles} Cycles` : 'Open Flow'})</span>
           </button>
         </div>

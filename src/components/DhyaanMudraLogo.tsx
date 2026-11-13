@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 interface DhyaanMudraLogoProps {
   size?: number;
@@ -11,6 +11,7 @@ export const DhyaanMudraLogo: React.FC<DhyaanMudraLogoProps> = ({
   className = '',
   showSquircle = true,
 }) => {
+  const gradientId = useId().replace(/:/g, '_');
   return (
     <svg
       width={size}
@@ -18,10 +19,10 @@ export const DhyaanMudraLogo: React.FC<DhyaanMudraLogoProps> = ({
       viewBox="0 0 512 512"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={`shrink-0 ${className}`}
+      className={`shrink-0 shadow-sm ${className}`}
     >
       <defs>
-        <linearGradient id="dmLogoGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <linearGradient id={`dmLogoGrad_${gradientId}`} x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stopColor="#074426" />
           <stop offset="35%" stopColor="#0f5a34" />
           <stop offset="70%" stopColor="#49865d" />
@@ -35,7 +36,7 @@ export const DhyaanMudraLogo: React.FC<DhyaanMudraLogoProps> = ({
           width="512"
           height="512"
           rx="124"
-          fill="url(#dmLogoGrad)"
+          fill={`url(#dmLogoGrad_${gradientId})`}
         />
       )}
 

@@ -8,6 +8,8 @@ export type OutcomeCategory = 'all' | 'sleep' | 'calm' | 'focus' | 'energy' | 'c
 
 export type BreathPhaseType = 'prep' | 'inhale' | 'hold-in' | 'micro-inhale' | 'exhale' | 'hold-out' | 'complete';
 
+export type AppView = 'practice' | 'explore' | 'insights';
+
 export interface BreathPhaseStep {
   type: BreathPhaseType;
   label: string;
@@ -36,17 +38,17 @@ export interface Technique {
 
 export type VisualizerMode = 'fluid-orb' | 'minimal-rings';
 
-export type AudioGuidanceType = 
-  | 'singing-bowl' 
-  | 'zen-bell' 
-  | 'synth-hum' 
-  | 'voice-female' 
-  | 'voice-male' 
+export type AudioGuidanceType =
+  | 'singing-bowl'
+  | 'zen-bell'
+  | 'synth-hum'
   | 'silent';
+
+export type VoiceGuidanceMode = 'none' | 'female' | 'male';
 
 export type AmbientSoundType = 'none' | 'brown-noise' | 'ocean-surge';
 
-export type ThemeMode = 'reactive' | 'oled';
+export type ThemeMode = 'dark' | 'light';
 
 export type SomaticFrequencyType = 'none' | '432hz' | '528hz' | '396hz';
 
@@ -54,6 +56,7 @@ export type VoicePacingType = 'soothing' | 'natural' | 'crisp';
 
 export interface AppSettings {
   audioGuidance: AudioGuidanceType;
+  voiceGuidance: VoiceGuidanceMode;
   ambientSound: AmbientSoundType;
   ambientVolume: number; // 0 to 1
   somaticFrequency: SomaticFrequencyType;
@@ -89,7 +92,7 @@ export interface AuthUser {
 
 export interface SessionRecord {
   id: string;
-  date: string; // ISO date string (YYYY-MM-DD)
+  date: string; // Local YYYY-MM-DD
   timestamp: number;
   completedAt?: number | string;
   techniqueId: string;

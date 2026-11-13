@@ -1,15 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { 
-  Cloud, HardDrive, LogIn, LogOut, User as UserIcon, 
-  Check, Sparkles, Shield, ChevronDown 
-} from 'lucide-react';
+import { Cloud, HardDrive, LogIn, LogOut, ChevronDown } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 interface UserAuthChipProps {
   onOpenAuthModal: () => void;
+  placement?: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
 }
 
-export const UserAuthChip: React.FC<UserAuthChipProps> = ({ onOpenAuthModal }) => {
+export const UserAuthChip: React.FC<UserAuthChipProps> = ({
+  onOpenAuthModal,
+  placement = 'bottom-right',
+}) => {
   const { user, signOut, loading, isAuthenticating } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -26,113 +27,117 @@ export const UserAuthChip: React.FC<UserAuthChipProps> = ({ onOpenAuthModal }) =
 
   if (loading) {
     return (
-      <div className="w-8 h-8 rounded-full bg-[#0a1a12] border border-emerald-950 animate-pulse" />
+      <div className="w-9 h-9 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-hairline)]" />
     );
   }
 
   const isGuest = !user || user.isGuest;
 
+  const placementClass = {
+    'top-right': 'bottom-full mb-2 left-0',
+    'top-left': 'bottom-full mb-2 right-0',
+    'bottom-right': 'top-full mt-2 right-0',
+    'bottom-left': 'top-full mt-2 left-0',
+  }[placement];
+
   return (
     <div className="relative" ref={dropdownRef}>
-      {/* Profile Chip Button */}
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1.5 py-1 px-2.5 rounded-full bg-[#0a1a12]/80 hover:bg-[#0f251a] border border-emerald-950/80 hover:border-emerald-800 text-xs text-slate-300 transition active:scale-95 shadow-sm"
+        className="min-h-[38px] flex items-center gap-2 py-1 px-2.5 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border-hairline)] text-xs text-[var(--ink-primary)] transition active:scale-95 whitespace-nowrap shrink-0"
         title={isGuest ? 'Offline Guest Mode (IndexedDB)' : `Cloud Synced (${user?.email})`}
       >
-        {/* Avatar or Initial */}
         {user?.photoURL ? (
           <img
             src={user.photoURL}
             alt={user.displayName || 'User'}
-            className="w-5 h-5 rounded-full object-cover ring-1 ring-emerald-700/60"
+            referrerPolicy="no-referrer"
+            className="w-5 h-5 rounded-full object-cover"
           />
         ) : (
-          <div className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-            {user?.displayName ? user.displayName.charAt(0).toUpperCase() : (isGuest ? 'G' : 'U')}
+          <div className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+            {user?.displayName ? user.displayName.charAt(0).toUpperCase() : isGuest ? 'G' : 'U'}
           </div>
         )}
 
-        {/* Sync Indicator Dot */}
-        <span className="flex items-center gap-1">
-          <span className={`w-1.5 h-1.5 rounded-full ${
-            isGuest ? 'bg-emerald-400' : 'bg-emerald-300 animate-pulse'
-          }`} />
-          <span className="hidden sm:inline font-mono text-[11px] text-slate-300">
-            {isGuest ? 'Guest' : (user?.displayName || 'Cloud')}
-          </span>
+        <span className="hidden sm:inline text-xs font-medium text-[var(--ink-secondary)]">
+          {isGuest ? 'Guest' : user?.displayName || 'Cloud'}
         </span>
 
-        <ChevronDown className="w-3 h-3 text-slate-500" />
+        <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
       </button>
 
-      {/* Popover Dropdown */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-[#08150f]/95 border border-emerald-950 p-3 shadow-2xl backdrop-blur-2xl z-50 animate-in fade-in zoom-in-95 duration-200">
-          {/* User Info Header */}
-          <div className="flex items-center gap-2.5 pb-2.5 border-b border-emerald-950/80">
+        <div className={`absolute ${placementClass} w-64 max-w-[calc(100vw-32px)] rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] p-3.5 shadow-xl z-50 animate-fade-scale`}>
+          <div className="flex items-center gap-2.5 pb-2.5 border-b border-[var(--border-hairline)]">
             {user?.photoURL ? (
               <img
                 src={user.photoURL}
                 alt="Profile"
-                className="w-8 h-8 rounded-full object-cover ring-1 ring-emerald-700/60"
+                referrerPolicy="no-referrer"
+                className="w-8 h-8 rounded-full object-cover"
               />
             ) : (
-              <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                {user?.displayName ? user.displayName.charAt(0).toUpperCase() : (isGuest ? 'G' : 'U')}
+              <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+                {user?.displayName ? user.displayName.charAt(0).toUpperCase() : isGuest ? 'G' : 'U'}
               </div>
             )}
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-white truncate">
-                {isGuest ? 'Guest Practitioner' : (user?.displayName || 'Practitioner')}
+              <div className="text-xs font-semibold text-[var(--ink-primary)] truncate">
+                {isGuest ? 'Guest Practitioner' : user?.displayName || 'Practitioner'}
               </div>
-              <div className="text-[10px] text-slate-400 truncate font-mono">
-                {isGuest ? 'Local IndexedDB Storage' : user?.email}
+              <div className="text-[11px] text-[var(--ink-muted)] truncate">
+                {isGuest ? 'Saved locally on this device' : user?.email}
               </div>
             </div>
           </div>
 
-          {/* Sync Status Tile */}
-          <div className="my-2.5 p-2 rounded-xl bg-[#06120c]/80 border border-emerald-950/80 text-[11px] space-y-1">
-            <div className="flex items-center justify-between text-slate-400">
-              <span className="flex items-center gap-1.5">
-                {isGuest ? <HardDrive className="w-3.5 h-3.5 text-emerald-400" /> : <Cloud className="w-3.5 h-3.5 text-emerald-400" />}
-                <span className="font-medium text-slate-300">{isGuest ? 'IndexedDB Engine' : 'Firebase Cloud Sync'}</span>
+          <div className="my-2.5 p-2.5 rounded-xl bg-[var(--surface-subtle)] text-xs space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+                {isGuest ? (
+                  <HardDrive className="w-3.5 h-3.5 text-[var(--accent)]" />
+                ) : (
+                  <Cloud className="w-3.5 h-3.5 text-[var(--accent)]" />
+                )}
+                <span>{isGuest ? 'Local Storage' : 'Cloud Sync'}</span>
               </span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
+              <span className="text-[11px] font-medium text-[var(--accent-ink)]">
                 {isGuest ? 'Offline' : 'Active'}
               </span>
             </div>
-            <p className="text-[10px] text-slate-500 leading-tight">
+            <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">
               {isGuest
-                ? 'Your streaks & custom routines are saved safely on this device.'
-                : 'Your streaks & patterns sync in real time across all your devices.'}
+                ? 'Streaks and custom rhythms are stored safely in IndexedDB.'
+                : 'Your streaks and patterns sync automatically across devices.'}
             </p>
           </div>
 
-          {/* Action Buttons */}
           {isGuest ? (
             <button
+              type="button"
               onClick={() => {
                 setIsOpen(false);
                 onOpenAuthModal();
               }}
-              className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold flex items-center justify-center gap-2 transition active:scale-98 shadow-md shadow-emerald-950/40"
+              className="w-full py-2 px-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold flex items-center justify-center gap-2 transition active:scale-98"
             >
               <LogIn className="w-3.5 h-3.5" />
-              <span>Sign In / Sync to Cloud</span>
+              <span>Sign In to Sync</span>
             </button>
           ) : (
             <button
+              type="button"
               onClick={async () => {
                 setIsOpen(false);
                 await signOut();
               }}
               disabled={isAuthenticating}
-              className="w-full py-2 px-3 rounded-xl bg-[#0d2217] border border-emerald-950/80 hover:bg-[#122e1f] text-slate-300 hover:text-white text-xs font-medium flex items-center justify-center gap-2 transition active:scale-98"
+              className="w-full py-2 px-3 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--surface-active)] text-[var(--ink-primary)] text-xs font-medium flex items-center justify-center gap-2 transition active:scale-98"
             >
-              <LogOut className="w-3.5 h-3.5 text-slate-400" />
-              <span>Sign Out to Guest</span>
+              <LogOut className="w-3.5 h-3.5 text-[var(--ink-secondary)]" />
+              <span>Sign Out</span>
             </button>
           )}
         </div>

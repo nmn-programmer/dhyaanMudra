@@ -1,9 +1,10 @@
 /**
  * LocalStorage & Offline Data Management
- * Hardened with defensive schema validation and outcome-based querying
+ * Hardened with defensive schema validation, local-calendar streak calculation,
+ * and automatic achievement evaluation.
  */
 
-import { AppSettings, Technique, UserStats, SessionRecord, OutcomeCategory, CyclePreferences } from '../types/breathwork';
+import { AppSettings, Technique, UserStats, SessionRecord, OutcomeCategory, CyclePreferences, ThemeMode } from '../types/breathwork';
 import { DEFAULT_TECHNIQUES } from '../data/techniques';
 import { ACHIEVEMENT_DEFINITIONS, Achievement } from '../types/achievements';
 import { setIdbItem, STORES } from './indexedDb';
@@ -13,6 +14,19 @@ const CUSTOM_TECHNIQUES_KEY = 'aetheria_custom_techniques_v1';
 const STATS_KEY = 'aetheria_stats_v1';
 const CYCLE_PREFS_KEY = 'dhyaan_cycle_prefs_v1';
 
+export function getLocalDateKey(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function normalizeThemeMode(val: unknown): ThemeMode {
+  if (val === 'light') return 'light';
+  // Migrate legacy 'reactive' / 'oled' cleanly to Botanical Dark
+  return 'dark';
+}
+
 export const DEFAULT_CYCLE_PREFERENCES: CyclePreferences = {
   techniqueCyclePreferences: {},
   customCyclePresets: [4, 8, 12, 16],
@@ -21,6 +35,7 @@ export const DEFAULT_CYCLE_PREFERENCES: CyclePreferences = {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   audioGuidance: 'singing-bowl',
+  voiceGuidance: 'none',
   ambientSound: 'brown-noise',
   ambientVolume: 0.25,
   somaticFrequency: 'none',
@@ -30,7 +45,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voiceVolume: 0.95,
   hapticsEnabled: true,
   visualizerMode: 'fluid-orb',
-  themeMode: 'reactive',
+  themeMode: 'dark',
   wakeLockEnabled: true,
   prepCountdown: true,
   prepDuration: 3,
@@ -44,38 +59,65 @@ const DEFAULT_STATS: UserStats = {
   lastActiveDate: null,
   history: [],
   totalHoldSeconds: 0,
+  unlockedAchievements: [],
 };
+
+export function sanitizeSettings(raw: Partial<AppSettings> | Record<string, unknown>): AppSettings {
+  const parsed = raw as Record<string, unknown>;
+  const prepDuration = typeof parsed.prepDuration === 'number'
+    ? parsed.prepDuration
+    : (parsed.prepCountdown === false ? 0 : DEFAULT_SETTINGS.prepDuration);
+
+  const rawAudio = String(parsed.audioGuidance || '');
+  const validAcoustic: string[] = ['singing-bowl', 'zen-bell', 'synth-hum', 'silent'];
+  const validVoice: string[] = ['none', 'female', 'male'];
+  const validFreqs: string[] = ['none', '432hz', '528hz', '396hz'];
+  const validPacing: string[] = ['soothing', 'natural', 'crisp'];
+
+  // Migrate legacy combined audioGuidance ('voice-female' / 'voice-male') cleanly
+  let audioGuidance: AppSettings['audioGuidance'] = validAcoustic.includes(rawAudio)
+    ? (rawAudio as AppSettings['audioGuidance'])
+    : DEFAULT_SETTINGS.audioGuidance;
+
+  let voiceGuidance: AppSettings['voiceGuidance'] = validVoice.includes(String(parsed.voiceGuidance))
+    ? (parsed.voiceGuidance as AppSettings['voiceGuidance'])
+    : DEFAULT_SETTINGS.voiceGuidance;
+
+  if (!parsed.voiceGuidance) {
+    if (rawAudio === 'voice-female') {
+      voiceGuidance = 'female';
+      audioGuidance = 'silent';
+    } else if (rawAudio === 'voice-male') {
+      voiceGuidance = 'male';
+      audioGuidance = 'silent';
+    }
+  }
+
+  return {
+    audioGuidance,
+    voiceGuidance,
+    ambientSound: ['none', 'brown-noise', 'ocean-surge'].includes(String(parsed.ambientSound)) ? (parsed.ambientSound as AppSettings['ambientSound']) : DEFAULT_SETTINGS.ambientSound,
+    ambientVolume: typeof parsed.ambientVolume === 'number' ? Math.max(0, Math.min(1, parsed.ambientVolume)) : DEFAULT_SETTINGS.ambientVolume,
+    somaticFrequency: validFreqs.includes(String(parsed.somaticFrequency)) ? (parsed.somaticFrequency as AppSettings['somaticFrequency']) : DEFAULT_SETTINGS.somaticFrequency,
+    somaticFrequencyVolume: typeof parsed.somaticFrequencyVolume === 'number' ? Math.max(0, Math.min(1, parsed.somaticFrequencyVolume)) : DEFAULT_SETTINGS.somaticFrequencyVolume,
+    airflowBiofeedback: typeof parsed.airflowBiofeedback === 'boolean' ? parsed.airflowBiofeedback : DEFAULT_SETTINGS.airflowBiofeedback,
+    voicePacing: validPacing.includes(String(parsed.voicePacing)) ? (parsed.voicePacing as AppSettings['voicePacing']) : DEFAULT_SETTINGS.voicePacing,
+    voiceVolume: typeof parsed.voiceVolume === 'number' ? Math.max(0, Math.min(1, parsed.voiceVolume)) : DEFAULT_SETTINGS.voiceVolume,
+    hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : DEFAULT_SETTINGS.hapticsEnabled,
+    visualizerMode: ['fluid-orb', 'minimal-rings'].includes(String(parsed.visualizerMode)) ? (parsed.visualizerMode as AppSettings['visualizerMode']) : DEFAULT_SETTINGS.visualizerMode,
+    themeMode: normalizeThemeMode(parsed.themeMode),
+    wakeLockEnabled: typeof parsed.wakeLockEnabled === 'boolean' ? parsed.wakeLockEnabled : DEFAULT_SETTINGS.wakeLockEnabled,
+    prepCountdown: prepDuration > 0,
+    prepDuration,
+    safetyFilter: typeof parsed.safetyFilter === 'boolean' ? parsed.safetyFilter : DEFAULT_SETTINGS.safetyFilter,
+  };
+}
 
 export function loadSettings(): AppSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw);
-    const prepDuration = typeof parsed.prepDuration === 'number' 
-      ? parsed.prepDuration 
-      : (parsed.prepCountdown === false ? 0 : 3);
-
-    const validAudio: string[] = ['singing-bowl', 'zen-bell', 'synth-hum', 'voice-female', 'voice-male', 'silent'];
-    const validFreqs: string[] = ['none', '432hz', '528hz', '396hz'];
-    const validPacing: string[] = ['soothing', 'natural', 'crisp'];
-
-    return {
-      audioGuidance: validAudio.includes(parsed.audioGuidance) ? parsed.audioGuidance : DEFAULT_SETTINGS.audioGuidance,
-      ambientSound: ['none', 'brown-noise', 'ocean-surge'].includes(parsed.ambientSound) ? parsed.ambientSound : DEFAULT_SETTINGS.ambientSound,
-      ambientVolume: typeof parsed.ambientVolume === 'number' ? Math.max(0, Math.min(1, parsed.ambientVolume)) : DEFAULT_SETTINGS.ambientVolume,
-      somaticFrequency: validFreqs.includes(parsed.somaticFrequency) ? parsed.somaticFrequency : DEFAULT_SETTINGS.somaticFrequency,
-      somaticFrequencyVolume: typeof parsed.somaticFrequencyVolume === 'number' ? Math.max(0, Math.min(1, parsed.somaticFrequencyVolume)) : DEFAULT_SETTINGS.somaticFrequencyVolume,
-      airflowBiofeedback: typeof parsed.airflowBiofeedback === 'boolean' ? parsed.airflowBiofeedback : DEFAULT_SETTINGS.airflowBiofeedback,
-      voicePacing: validPacing.includes(parsed.voicePacing) ? parsed.voicePacing : DEFAULT_SETTINGS.voicePacing,
-      voiceVolume: typeof parsed.voiceVolume === 'number' ? Math.max(0, Math.min(1, parsed.voiceVolume)) : DEFAULT_SETTINGS.voiceVolume,
-      hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : DEFAULT_SETTINGS.hapticsEnabled,
-      visualizerMode: ['fluid-orb', 'minimal-rings'].includes(parsed.visualizerMode) ? parsed.visualizerMode : DEFAULT_SETTINGS.visualizerMode,
-      themeMode: ['reactive', 'oled'].includes(parsed.themeMode) ? parsed.themeMode : DEFAULT_SETTINGS.themeMode,
-      wakeLockEnabled: typeof parsed.wakeLockEnabled === 'boolean' ? parsed.wakeLockEnabled : DEFAULT_SETTINGS.wakeLockEnabled,
-      prepCountdown: prepDuration > 0,
-      prepDuration: prepDuration,
-      safetyFilter: typeof parsed.safetyFilter === 'boolean' ? parsed.safetyFilter : DEFAULT_SETTINGS.safetyFilter,
-    };
+    return sanitizeSettings(JSON.parse(raw));
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -128,7 +170,6 @@ export function saveTechniqueCyclePreference(techniqueId: string, cycles: number
       ...current.techniqueCyclePreferences,
       [techniqueId]: cycles,
     },
-    // Also record in recents
     recentCycleCounts: [cycles, ...current.recentCycleCounts.filter(c => c !== cycles)].slice(0, 5),
   };
   saveCyclePreferences(updated);
@@ -163,8 +204,7 @@ export function loadCustomTechniques(): Technique[] {
     if (!raw) return [];
     const list = JSON.parse(raw);
     if (!Array.isArray(list)) return [];
-    // Validate shape
-    return list.filter(item => 
+    return list.filter(item =>
       item && typeof item.id === 'string' && typeof item.name === 'string' && Array.isArray(item.steps) && item.steps.length > 0
     );
   } catch {
@@ -184,7 +224,7 @@ export function saveCustomTechniques(list: Technique[]) {
 export function getAllTechniques(safetyFilter = false, outcomeFilter: OutcomeCategory = 'all'): Technique[] {
   const custom = loadCustomTechniques();
   let all = [...DEFAULT_TECHNIQUES, ...custom];
-  
+
   if (safetyFilter) {
     all = all.filter(t => t.intensity !== 'intense');
   }
@@ -201,7 +241,7 @@ export function loadUserStats(): UserStats {
     const raw = localStorage.getItem(STATS_KEY);
     if (!raw) return DEFAULT_STATS;
     const parsed = JSON.parse(raw);
-    return {
+    const stats: UserStats = {
       totalMinutes: typeof parsed.totalMinutes === 'number' ? parsed.totalMinutes : 0,
       totalSessions: typeof parsed.totalSessions === 'number' ? parsed.totalSessions : 0,
       currentStreak: typeof parsed.currentStreak === 'number' ? parsed.currentStreak : 0,
@@ -210,15 +250,34 @@ export function loadUserStats(): UserStats {
       totalHoldSeconds: typeof parsed.totalHoldSeconds === 'number' ? parsed.totalHoldSeconds : 0,
       unlockedAchievements: Array.isArray(parsed.unlockedAchievements) ? parsed.unlockedAchievements : [],
     };
+    return stats;
   } catch {
     return DEFAULT_STATS;
   }
 }
 
+export function saveUserStats(stats: UserStats): void {
+  try {
+    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    setIdbItem(STORES.STATS, 'summary', stats).catch(() => {});
+  } catch {
+    // Ignore
+  }
+}
+
+function getCalendarDayDifference(fromDateStr: string, toDateStr: string): number {
+  const [fy, fm, fd] = fromDateStr.split('-').map(Number);
+  const [ty, tm, td] = toDateStr.split('-').map(Number);
+  if (!fy || !fm || !fd || !ty || !tm || !td) return 0;
+  const fromUtc = Date.UTC(fy, fm - 1, fd);
+  const toUtc = Date.UTC(ty, tm - 1, td);
+  return Math.round((toUtc - fromUtc) / (1000 * 60 * 60 * 24));
+}
+
 export function recordSessionCompletion(record: Omit<SessionRecord, 'id' | 'timestamp' | 'date'>): UserStats {
   const current = loadUserStats();
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
+  const todayStr = getLocalDateKey(now);
 
   const newRecord: SessionRecord = {
     ...record,
@@ -235,15 +294,8 @@ export function recordSessionCompletion(record: Omit<SessionRecord, 'id' | 'time
   } else if (current.lastActiveDate === todayStr) {
     newStreak = Math.max(1, current.currentStreak);
   } else {
-    const lastDate = new Date(current.lastActiveDate);
-    const diffTime = now.getTime() - lastDate.getTime();
-    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 1) {
-      newStreak = current.currentStreak + 1;
-    } else {
-      newStreak = 1;
-    }
+    const diffDays = getCalendarDayDifference(current.lastActiveDate, todayStr);
+    newStreak = diffDays === 1 ? current.currentStreak + 1 : 1;
   }
 
   const updatedMinutes = Number((current.totalMinutes + record.durationSeconds / 60).toFixed(1));
@@ -251,22 +303,29 @@ export function recordSessionCompletion(record: Omit<SessionRecord, 'id' | 'time
   const updatedHistory = [newRecord, ...current.history].slice(0, 250);
   const updatedTotalHold = (current.totalHoldSeconds || 0) + (record.holdSeconds || 0);
 
-  const updatedStats: UserStats = {
+  const customCount = loadCustomTechniques().length;
+  const draftStats: UserStats = {
     totalMinutes: updatedMinutes,
     totalSessions: updatedSessions,
     currentStreak: newStreak,
     lastActiveDate: todayStr,
     history: updatedHistory,
     totalHoldSeconds: updatedTotalHold,
+    unlockedAchievements: current.unlockedAchievements || [],
   };
 
-  try {
-    localStorage.setItem(STATS_KEY, JSON.stringify(updatedStats));
-    setIdbItem(STORES.STATS, 'summary', updatedStats).catch(() => {});
-  } catch {
-    // Ignore
-  }
+  const evaluated = evaluateAchievements(draftStats, customCount);
+  const unlockedSet = new Set<string>(draftStats.unlockedAchievements || []);
+  evaluated.forEach(a => {
+    if (a.unlocked) unlockedSet.add(a.id);
+  });
 
+  const updatedStats: UserStats = {
+    ...draftStats,
+    unlockedAchievements: Array.from(unlockedSet),
+  };
+
+  saveUserStats(updatedStats);
   return updatedStats;
 }
 
@@ -277,7 +336,7 @@ export function getLast14DaysActivity(history: SessionRecord[]): { date: string;
   for (let i = 13; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(today.getDate() - i);
-    const dateStr = d.toISOString().slice(0, 10);
+    const dateStr = getLocalDateKey(d);
     const dayLabel = d.toLocaleDateString(undefined, { weekday: 'narrow' });
 
     const matchingSessions = history.filter(s => s.date === dateStr);
@@ -302,7 +361,7 @@ export function getLast30DaysDailyMinutes(history: SessionRecord[]): { date: str
   for (let i = 29; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(today.getDate() - i);
-    const dateStr = d.toISOString().slice(0, 10);
+    const dateStr = getLocalDateKey(d);
     const shortDate = `${d.getMonth() + 1}/${d.getDate()}`;
 
     const matches = history.filter(s => s.date === dateStr);
@@ -324,10 +383,10 @@ export interface SomaticAnalytics {
   avgHoldSeconds: number;
   totalHoldSeconds: number;
   circadian: {
-    morning: { count: number; pct: number }; // 6am - 12pm
-    afternoon: { count: number; pct: number }; // 12pm - 6pm
-    evening: { count: number; pct: number }; // 6pm - 10pm
-    night: { count: number; pct: number }; // 10pm - 6am
+    morning: { count: number; pct: number };
+    afternoon: { count: number; pct: number };
+    evening: { count: number; pct: number };
+    night: { count: number; pct: number };
   };
   weeklySessions: number;
   totalCompletedCycles: number;
@@ -386,7 +445,6 @@ export function calculateSomaticAnalytics(stats: UserStats): SomaticAnalytics {
   const avgCycle = totalSessions > 0 ? Number((totalCycleSecondsSum / totalSessions).toFixed(1)) : 0;
   const avgHold = totalCyclesSum > 0 ? Number((totalHoldSecondsSum / totalCyclesSum).toFixed(1)) : 0;
 
-  // Weekly frequency calculation
   const oldestTimestamp = history[history.length - 1]?.timestamp || Date.now();
   const daysDiff = Math.max(1, (Date.now() - oldestTimestamp) / (1000 * 60 * 60 * 24));
   const weeks = Math.max(1, daysDiff / 7);
@@ -489,11 +547,9 @@ export function computeEnhancedAnalytics(stats: UserStats): EnhancedAnalytics {
   const rolling30Days = getLast30DaysDailyMinutes(history);
   const monthlyMinutes = rolling30Days.reduce((acc, d) => acc + d.minutes, 0);
 
-  // Completion rate calculation
   const completedCount = history.filter(h => (h.completedCycles || 0) >= 1).length;
   const completionRate = history.length > 0 ? Math.round((completedCount / history.length) * 100) : 100;
 
-  // Top technique calculation
   const techniqueMap = new Map<string, { count: number; seconds: number }>();
   history.forEach(h => {
     const key = h.techniqueName || 'Breath Practice';
@@ -520,7 +576,7 @@ export function computeEnhancedAnalytics(stats: UserStats): EnhancedAnalytics {
   const totalHoldMinutes = Number(((stats.totalHoldSeconds || somatic.totalHoldSeconds || 0) / 60).toFixed(1));
 
   return {
-    monthlyMinutes,
+    monthlyMinutes: Number(monthlyMinutes.toFixed(1)),
     rolling30Days,
     totalHoldMinutes,
     completionRate,
@@ -529,93 +585,9 @@ export function computeEnhancedAnalytics(stats: UserStats): EnhancedAnalytics {
   };
 }
 
-export const ALL_ACHIEVEMENTS = [
-  {
-    id: 'first_breath',
-    title: 'First Awakening',
-    clinicalMeaning: 'Completed 1st Session',
-    desc: 'Began your conscious breathwork journey with Dhyaan Mudra.',
-    icon: '🌱',
-    calcProgress: (stats: UserStats) => Math.min(100, Math.round(((stats.totalSessions || 0) / 1) * 100)),
-  },
-  {
-    id: 'kindled_fire',
-    title: 'Kindled Rhythm',
-    clinicalMeaning: '3-Day Consistency Streak',
-    desc: 'Maintained your breathwork practice for 3 consecutive days.',
-    icon: '🔥',
-    calcProgress: (stats: UserStats) => Math.min(100, Math.round(((stats.currentStreak || 0) / 3) * 100)),
-  },
-  {
-    id: 'pranayama_devotee',
-    title: 'Pranayama Devotee',
-    clinicalMeaning: '7-Day Autonomic Streak',
-    desc: 'Anchored 7 consecutive days of vagal tone regulation.',
-    icon: '⚡',
-    calcProgress: (stats: UserStats) => Math.min(100, Math.round(((stats.currentStreak || 0) / 7) * 100)),
-  },
-  {
-    id: 'master_of_stillness',
-    title: 'Master of Stillness',
-    clinicalMeaning: '14-Day Sovereign Streak',
-    desc: 'Completed a full two-week neuro-respiratory transformation.',
-    icon: '👑',
-    calcProgress: (stats: UserStats) => Math.min(100, Math.round(((stats.currentStreak || 0) / 14) * 100)),
-  },
-  {
-    id: 'hour_of_mindfulness',
-    title: 'Hour of Mindfulness',
-    clinicalMeaning: '60 Total Mindful Minutes',
-    desc: 'Accumulated one solid hour of oxygenating practice.',
-    icon: '⏱️',
-    calcProgress: (stats: UserStats) => Math.min(100, Math.round(((stats.totalMinutes || 0) / 60) * 100)),
-  },
-  {
-    id: 'century_practitioner',
-    title: 'Century Practitioner',
-    clinicalMeaning: '100 Mindful Minutes',
-    desc: 'Surpassed 100 mindful minutes across multiple disciplines.',
-    icon: '🏆',
-    calcProgress: (stats: UserStats) => Math.min(100, Math.round(((stats.totalMinutes || 0) / 100) * 100)),
-  },
-  {
-    id: 'co2_knight',
-    title: 'CO2 Resilience Knight',
-    clinicalMeaning: '300s Cumulative Breath Hold',
-    desc: 'Trained your chemoreceptors with 5+ minutes of conscious retention.',
-    icon: '🛡️',
-    calcProgress: (stats: UserStats) => Math.min(100, Math.round(((stats.totalHoldSeconds || 0) / 300) * 100)),
-  },
-  {
-    id: 'midnight_serenity',
-    title: 'Midnight Serenity',
-    clinicalMeaning: 'Deep Night Wind-Down',
-    desc: 'Completed a restorative parasympathetic practice between 9 PM and 5 AM.',
-    icon: '🌙',
-    calcProgress: (stats: UserStats) => {
-      const nightCount = (stats.history || []).filter(s => {
-        const h = new Date(s.timestamp || Date.now()).getHours();
-        return h >= 21 || h < 5;
-      }).length;
-      return Math.min(100, Math.round((nightCount / 1) * 100));
-    },
-  },
-  {
-    id: 'zen_architect',
-    title: 'Zen Architect',
-    clinicalMeaning: 'Custom Pattern Creator',
-    desc: 'Crafted and saved your own personalized breathing rhythm in Pattern Studio.',
-    icon: '✨',
-    calcProgress: () => {
-      const customs = loadCustomTechniques();
-      return Math.min(100, customs.length > 0 ? 100 : 0);
-    },
-  },
-];
-
 export function exportAllDataAsJSON(): string {
   const exportPayload = {
-    version: '2.4.0',
+    app: 'Dhyaan Mudra',
     exportTimestamp: Date.now(),
     exportDate: new Date().toISOString(),
     settings: loadSettings(),
@@ -632,11 +604,10 @@ export function importDataFromJSON(jsonString: string): boolean {
     if (!data || typeof data !== 'object') return false;
 
     if (data.settings && typeof data.settings === 'object') {
-      saveSettings(data.settings);
+      saveSettings(sanitizeSettings(data.settings));
     }
     if (data.stats && typeof data.stats === 'object') {
-      localStorage.setItem(STATS_KEY, JSON.stringify(data.stats));
-      setIdbItem(STORES.STATS, 'current', data.stats).catch(() => {});
+      saveUserStats(data.stats);
     }
     if (Array.isArray(data.customTechniques)) {
       saveCustomTechniques(data.customTechniques);
@@ -661,4 +632,3 @@ export function wipeAllDataAndReset(): void {
     console.error('Failed to wipe data:', err);
   }
 }
-

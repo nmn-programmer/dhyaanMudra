@@ -12,13 +12,12 @@
  * - Zero-Failure Spoken Voice Guidance with Context-Adaptive Prosody
  */
 
-import { 
-  AudioGuidanceType, 
-  AmbientSoundType, 
-  BreathPhaseType, 
-  SomaticFrequencyType, 
-  NervousSystemTarget, 
-  VoicePacingType 
+import {
+  AudioGuidanceType,
+  AmbientSoundType,
+  BreathPhaseType,
+  SomaticFrequencyType,
+  VoiceGuidanceMode
 } from '../types/breathwork';
 import { voiceEngine, VoiceCueOptions } from './voiceGuidanceEngine';
 
@@ -47,6 +46,7 @@ class WebAudioEngine {
   private airflowPanner: StereoPannerNode | null = null;
 
   private isUnlocked = false;
+  private isMuted = false;
 
   constructor() {
     // Add global auto-unlock listeners for mobile browsers (iOS WebKit / Android Chrome)
@@ -104,6 +104,15 @@ class WebAudioEngine {
     this.initContext();
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
+    }
+    voiceEngine.unlock(this.ctx);
+  }
+
+  public setMuted(muted: boolean) {
+    this.isMuted = muted;
+    voiceEngine.setMuted(muted);
+    if (this.ctx && this.masterGain) {
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.85, this.ctx.currentTime, 0.03);
     }
   }
 
@@ -180,60 +189,42 @@ class WebAudioEngine {
   }
 
   /**
-   * Play Phase Guidance Chime or Spoken Voice Cue
+   * Play Acoustic Phase Chime and/or Live Spoken Voice Cue
    */
   public playPhaseCue(
-    cueType: AudioGuidanceType, 
+    cueType: AudioGuidanceType,
     phase: BreathPhaseType,
+    voiceMode: VoiceGuidanceMode = 'none',
     voiceOptions?: VoiceCueOptions
   ) {
-    if (cueType === 'silent') return;
     this.ensureRunning();
+    if (this.isMuted) return;
 
-    if (cueType === 'voice-female' || cueType === 'voice-male') {
-      voiceEngine.speakPhaseCue(cueType, phase, voiceOptions);
-      if (this.ctx && this.masterGain) {
-        this.synthesizeSoftCueBed(phase, this.ctx.currentTime);
-      }
-      return;
+    const hasVoice = voiceMode === 'female' || voiceMode === 'male';
+    if (hasVoice) {
+      voiceEngine.speakPhaseCue(voiceMode, phase, voiceOptions);
     }
 
+    if (cueType === 'silent') return;
     if (!this.ctx || !this.masterGain) return;
 
     const now = this.ctx.currentTime;
+    // Gently soften acoustic chimes if live spoken voice is also active
+    const levelScale = hasVoice ? 0.52 : 1.0;
 
     if (cueType === 'singing-bowl') {
-      this.synthesizeSingingBowl(phase, now);
+      this.synthesizeSingingBowl(phase, now, levelScale);
     } else if (cueType === 'zen-bell') {
-      this.synthesizeZenBell(phase, now);
+      this.synthesizeZenBell(phase, now, levelScale);
     } else if (cueType === 'synth-hum') {
-      this.synthesizeSynthHum(phase, now);
+      this.synthesizeSynthHum(phase, now, levelScale);
     }
-  }
-
-  /**
-   * Delicate acoustic harmonic bed behind spoken voice cues
-   */
-  private synthesizeSoftCueBed(phase: BreathPhaseType, now: number) {
-    if (!this.ctx || !this.masterGain) return;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    const freq = phase === 'inhale' ? 432 : (phase === 'exhale' ? 324 : 384);
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.06, now + 0.1);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
-    osc.connect(gain);
-    gain.connect(this.masterGain);
-    osc.start(now);
-    osc.stop(now + 1.9);
   }
 
   /**
    * Tibetan Singing Bowl (Dual Sine Wave Acoustic Theta Binaural Beat)
    */
-  private synthesizeSingingBowl(phase: BreathPhaseType, now: number) {
+  private synthesizeSingingBowl(phase: BreathPhaseType, now: number, levelScale = 1.0) {
     if (!this.ctx || !this.masterGain) return;
 
     let baseFreq = 432;
@@ -247,7 +238,7 @@ class WebAudioEngine {
 
     const bowlGain = this.ctx.createGain();
     bowlGain.gain.setValueAtTime(0.0001, now);
-    bowlGain.gain.exponentialRampToValueAtTime(0.65, now + 0.08);
+    bowlGain.gain.exponentialRampToValueAtTime(0.65 * levelScale, now + 0.08);
     bowlGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     bowlGain.connect(this.masterGain);
 
@@ -287,7 +278,7 @@ class WebAudioEngine {
   /**
    * Zen Temple Bell
    */
-  private synthesizeZenBell(phase: BreathPhaseType, now: number) {
+  private synthesizeZenBell(phase: BreathPhaseType, now: number, levelScale = 1.0) {
     if (!this.ctx || !this.masterGain) return;
 
     let baseFreq = 852;
@@ -298,8 +289,8 @@ class WebAudioEngine {
 
     const bellGain = this.ctx.createGain();
     bellGain.gain.setValueAtTime(0.0001, now);
-    bellGain.gain.linearRampToValueAtTime(0.7, now + 0.004);
-    bellGain.gain.exponentialRampToValueAtTime(0.2, now + 0.4);
+    bellGain.gain.linearRampToValueAtTime(0.7 * levelScale, now + 0.004);
+    bellGain.gain.exponentialRampToValueAtTime(0.2 * levelScale, now + 0.4);
     bellGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.8);
     bellGain.connect(this.masterGain);
 
@@ -337,7 +328,7 @@ class WebAudioEngine {
   /**
    * Pure Synth Hum (Warm Analog Pad Swell)
    */
-  private synthesizeSynthHum(phase: BreathPhaseType, now: number) {
+  private synthesizeSynthHum(phase: BreathPhaseType, now: number, levelScale = 1.0) {
     if (!this.ctx || !this.masterGain) return;
 
     const chordNotes = phase === 'exhale' 
@@ -346,7 +337,7 @@ class WebAudioEngine {
 
     const humGain = this.ctx.createGain();
     humGain.gain.setValueAtTime(0.0001, now);
-    humGain.gain.linearRampToValueAtTime(0.45, now + 0.8);
+    humGain.gain.linearRampToValueAtTime(0.45 * levelScale, now + 0.8);
     humGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.5);
 
     const filter = this.ctx.createBiquadFilter();
@@ -774,6 +765,13 @@ class WebAudioEngine {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+  }
+
+  public stopAllSessionAudio() {
+    this.stopAirflow();
+    this.stopAmbientSound();
+    this.stopSomaticFrequency();
+    voiceEngine.cancelSpeech();
   }
 }
 

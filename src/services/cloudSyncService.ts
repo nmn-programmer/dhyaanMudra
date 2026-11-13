@@ -8,7 +8,7 @@ import {
 } from '../firebase/firebase';
 import { AppSettings, Technique, UserStats, SessionRecord, AuthUser } from '../types/breathwork';
 import { dumpGuestData, setIdbItem, STORES } from '../utils/indexedDb';
-import { loadSettings, loadCustomTechniques, loadUserStats, saveSettings, saveCustomTechniques } from '../utils/storage';
+import { loadSettings, loadCustomTechniques, loadUserStats, saveSettings, saveCustomTechniques, saveUserStats, sanitizeSettings } from '../utils/storage';
 
 export class CloudSyncService {
   private static instance: CloudSyncService;
@@ -131,7 +131,9 @@ export class CloudSyncService {
         getDocs(collection(db, 'users', uid, 'sessions')),
       ]);
 
-      const cloudSettings = settingsSnap.exists() ? (settingsSnap.data() as AppSettings) : undefined;
+      const cloudSettings = settingsSnap.exists()
+        ? sanitizeSettings(settingsSnap.data() as Record<string, unknown>)
+        : undefined;
       const customTechniques: Technique[] = [];
       customsSnap.forEach(docSnap => {
         customTechniques.push(docSnap.data() as Technique);
@@ -152,7 +154,12 @@ export class CloudSyncService {
         lastActiveDate: statsData?.lastActiveDate ?? null,
         totalHoldSeconds: statsData?.totalHoldSeconds ?? 0,
         history: sessions,
+        unlockedAchievements: statsData?.unlockedAchievements ?? [],
       };
+
+      if (cloudSettings) saveSettings(cloudSettings);
+      if (customTechniques.length > 0) saveCustomTechniques(customTechniques);
+      if (sessions.length > 0 || statsData) saveUserStats(stats);
 
       return {
         settings: cloudSettings,
