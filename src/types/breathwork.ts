@@ -55,7 +55,7 @@ export interface Technique {
   expectedSensations?: string;
 }
 
-export type VisualizerMode = 'minimal-rings';
+export type VisualizerMode = 'fluid-orb' | 'minimal-rings';
 
 export type AudioGuidanceType =
   | 'singing-bowl'
