@@ -47,6 +47,19 @@ class WebAudioEngine {
 
   private isUnlocked = false;
   private isMuted = false;
+  private stereoBinauralEnabled = true;
+
+  public setStereoBinauralEnabled(enabled: boolean) {
+    this.stereoBinauralEnabled = enabled;
+  }
+
+  private createOptionalPanner(pan: number): StereoPannerNode | null {
+    if (!this.ctx || !this.stereoBinauralEnabled) return null;
+    if (typeof this.ctx.createStereoPanner !== 'function') return null;
+    const panner = this.ctx.createStereoPanner();
+    panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), this.ctx.currentTime);
+    return panner;
+  }
 
   constructor() {
     // Add global auto-unlock listeners for mobile browsers (iOS WebKit / Android Chrome)
@@ -242,6 +255,9 @@ class WebAudioEngine {
     bowlGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     bowlGain.connect(this.masterGain);
 
+    const leftPan = this.createOptionalPanner(-0.55);
+    const rightPan = this.createOptionalPanner(0.55);
+
     const osc1 = this.ctx.createOscillator();
     osc1.type = 'sine';
     osc1.frequency.setValueAtTime(baseFreq, now);
@@ -266,8 +282,15 @@ class WebAudioEngine {
     osc4.connect(highOvertoneGain);
     highOvertoneGain.connect(bowlGain);
 
-    osc1.connect(bowlGain);
-    osc2.connect(bowlGain);
+    if (leftPan && rightPan) {
+      osc1.connect(leftPan);
+      leftPan.connect(bowlGain);
+      osc2.connect(rightPan);
+      rightPan.connect(bowlGain);
+    } else {
+      osc1.connect(bowlGain);
+      osc2.connect(bowlGain);
+    }
 
     [osc1, osc2, osc3, osc4].forEach(osc => {
       osc.start(now);
@@ -362,11 +385,38 @@ class WebAudioEngine {
   }
 
   /**
+   * Warm two-note chime marking a seamless transition between Playlist stages
+   */
+  public playStageTransitionChime() {
+    this.ensureRunning();
+    if (this.isMuted || !this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const notes = [432, 648];
+    notes.forEach((freq, idx) => {
+      if (!this.ctx || !this.masterGain) return;
+      const noteTime = now + idx * 0.18;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, noteTime);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, noteTime);
+      gain.gain.linearRampToValueAtTime(0.32, noteTime + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, noteTime + 2.6);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(noteTime);
+      osc.stop(noteTime + 2.7);
+    });
+  }
+
+  /**
    * Celebratory Chime
    */
   public playCompletionChime() {
     this.ensureRunning();
-    if (!this.ctx || !this.masterGain) return;
+    if (this.isMuted || !this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
     const notes = [528, 660, 792, 1056];
     notes.forEach((freq, idx) => {
@@ -408,11 +458,13 @@ class WebAudioEngine {
     const clampedVol = Math.max(0, Math.min(1, volume));
     this.somaticGain.gain.setTargetAtTime(clampedVol, now, 0.05);
 
+    const leftPan = this.createOptionalPanner(-0.75);
+    const rightPan = this.createOptionalPanner(0.75);
+
     if (type === '432hz') {
       // 432 Hz Natural Harmonic Resonance + 4 Hz Theta Binaural Difference Tone (436 Hz)
-      // Generates acoustic parasympathetic nervous tone
       const baseFreq = 432;
-      const thetaBeat = 4; // 436 Hz
+      const thetaBeat = 4;
 
       const oscLeft = this.ctx.createOscillator();
       oscLeft.type = 'sine';
@@ -422,7 +474,6 @@ class WebAudioEngine {
       oscRight.type = 'sine';
       oscRight.frequency.setValueAtTime(baseFreq + thetaBeat, now);
 
-      // Subtle sub-octave warmth
       const subOsc = this.ctx.createOscillator();
       subOsc.type = 'sine';
       subOsc.frequency.setValueAtTime(baseFreq / 2, now); // 216 Hz
@@ -432,29 +483,39 @@ class WebAudioEngine {
       subOsc.connect(subGain);
       subGain.connect(this.somaticGain);
 
-      oscLeft.connect(this.somaticGain);
-      oscRight.connect(this.somaticGain);
+      if (leftPan && rightPan) {
+        oscLeft.connect(leftPan);
+        leftPan.connect(this.somaticGain);
+        oscRight.connect(rightPan);
+        rightPan.connect(this.somaticGain);
+      } else {
+        oscLeft.connect(this.somaticGain);
+        oscRight.connect(this.somaticGain);
+      }
 
       [oscLeft, oscRight, subOsc].forEach(osc => osc.start(now));
       this.somaticOscillators = [oscLeft, oscRight, subOsc];
       this.somaticSubGains = [subGain];
-
     } else if (type === '528hz') {
-      // 528 Hz "Miracle Tone" with Golden Ratio (Phi 1.618) Harmonic Overtones
-      // Promotes cellular relaxation and deep tranquility
+      // 528 Hz "Miracle Tone" + 6 Hz Theta stereo beat when headphones enabled
       const baseFreq = 528;
-      const phiUpper = Math.round(baseFreq * 1.618); // 854 Hz
-      const phiLower = Math.round(baseFreq * 0.618); // 326 Hz
+      const thetaBeat = 6;
+      const phiUpper = Math.round(baseFreq * 1.618);
+      const phiLower = Math.round(baseFreq * 0.618);
 
-      const oscMain = this.ctx.createOscillator();
-      oscMain.type = 'sine';
-      oscMain.frequency.setValueAtTime(baseFreq, now);
+      const oscLeft = this.ctx.createOscillator();
+      oscLeft.type = 'sine';
+      oscLeft.frequency.setValueAtTime(baseFreq, now);
+
+      const oscRight = this.ctx.createOscillator();
+      oscRight.type = 'sine';
+      oscRight.frequency.setValueAtTime(this.stereoBinauralEnabled ? baseFreq + thetaBeat : baseFreq, now);
 
       const oscUpper = this.ctx.createOscillator();
       oscUpper.type = 'sine';
       oscUpper.frequency.setValueAtTime(phiUpper, now);
       const gainUpper = this.ctx.createGain();
-      gainUpper.gain.setValueAtTime(0.12, now);
+      gainUpper.gain.setValueAtTime(0.1, now);
       oscUpper.connect(gainUpper);
       gainUpper.connect(this.somaticGain);
 
@@ -462,47 +523,65 @@ class WebAudioEngine {
       oscLower.type = 'sine';
       oscLower.frequency.setValueAtTime(phiLower, now);
       const gainLower = this.ctx.createGain();
-      gainLower.gain.setValueAtTime(0.20, now);
+      gainLower.gain.setValueAtTime(0.18, now);
       oscLower.connect(gainLower);
       gainLower.connect(this.somaticGain);
 
-      oscMain.connect(this.somaticGain);
+      if (leftPan && rightPan) {
+        oscLeft.connect(leftPan);
+        leftPan.connect(this.somaticGain);
+        oscRight.connect(rightPan);
+        rightPan.connect(this.somaticGain);
+      } else {
+        oscLeft.connect(this.somaticGain);
+        oscRight.connect(this.somaticGain);
+      }
 
-      [oscMain, oscUpper, oscLower].forEach(osc => osc.start(now));
-      this.somaticOscillators = [oscMain, oscUpper, oscLower];
+      [oscLeft, oscRight, oscUpper, oscLower].forEach(osc => osc.start(now));
+      this.somaticOscillators = [oscLeft, oscRight, oscUpper, oscLower];
       this.somaticSubGains = [gainUpper, gainLower];
-
     } else if (type === '396hz') {
-      // 396 Hz Grounding Earth Resonance
-      // Releasing tension, dread, and somatic anxiety
+      // 396 Hz Grounding Earth Resonance + 8 Hz Alpha stereo beat when headphones enabled
       const baseFreq = 396;
-      const subOctave = baseFreq / 2; // 198 Hz deep root
+      const alphaBeat = 8;
+      const subOctave = baseFreq / 2;
 
-      const oscMain = this.ctx.createOscillator();
-      oscMain.type = 'sine';
-      oscMain.frequency.setValueAtTime(baseFreq, now);
+      const oscLeft = this.ctx.createOscillator();
+      oscLeft.type = 'sine';
+      oscLeft.frequency.setValueAtTime(baseFreq, now);
+
+      const oscRight = this.ctx.createOscillator();
+      oscRight.type = 'sine';
+      oscRight.frequency.setValueAtTime(this.stereoBinauralEnabled ? baseFreq + alphaBeat : baseFreq, now);
 
       const oscSub = this.ctx.createOscillator();
       oscSub.type = 'sine';
       oscSub.frequency.setValueAtTime(subOctave, now);
       const gainSub = this.ctx.createGain();
-      gainSub.gain.setValueAtTime(0.32, now);
+      gainSub.gain.setValueAtTime(0.28, now);
       oscSub.connect(gainSub);
       gainSub.connect(this.somaticGain);
 
-      // Warm 5th harmonic presence
       const osc5th = this.ctx.createOscillator();
       osc5th.type = 'sine';
-      osc5th.frequency.setValueAtTime(baseFreq * 1.5, now); // 594 Hz
+      osc5th.frequency.setValueAtTime(baseFreq * 1.5, now);
       const gain5th = this.ctx.createGain();
       gain5th.gain.setValueAtTime(0.08, now);
       osc5th.connect(gain5th);
       gain5th.connect(this.somaticGain);
 
-      oscMain.connect(this.somaticGain);
+      if (leftPan && rightPan) {
+        oscLeft.connect(leftPan);
+        leftPan.connect(this.somaticGain);
+        oscRight.connect(rightPan);
+        rightPan.connect(this.somaticGain);
+      } else {
+        oscLeft.connect(this.somaticGain);
+        oscRight.connect(this.somaticGain);
+      }
 
-      [oscMain, oscSub, osc5th].forEach(osc => osc.start(now));
-      this.somaticOscillators = [oscMain, oscSub, osc5th];
+      [oscLeft, oscRight, oscSub, osc5th].forEach(osc => osc.start(now));
+      this.somaticOscillators = [oscLeft, oscRight, oscSub, osc5th];
       this.somaticSubGains = [gainSub, gain5th];
     }
   }
@@ -514,7 +593,36 @@ class WebAudioEngine {
   }
 
   private stopSomaticFrequency() {
-    this.somaticOscillators.forEach(osc => {
+    const oscs = [...this.somaticOscillators];
+    const gains = [...this.somaticSubGains];
+    this.somaticOscillators = [];
+    this.somaticSubGains = [];
+
+    if (oscs.length === 0) return;
+    if (this.ctx && this.somaticGain) {
+      const now = this.ctx.currentTime;
+      this.somaticGain.gain.setTargetAtTime(0.0001, now, 0.04);
+      window.setTimeout(() => {
+        oscs.forEach(osc => {
+          try {
+            osc.stop();
+            osc.disconnect();
+          } catch {
+            // Ignore
+          }
+        });
+        gains.forEach(gain => {
+          try {
+            gain.disconnect();
+          } catch {
+            // Ignore
+          }
+        });
+      }, 180);
+      return;
+    }
+
+    oscs.forEach(osc => {
       try {
         osc.stop();
         osc.disconnect();
@@ -522,15 +630,13 @@ class WebAudioEngine {
         // Ignore
       }
     });
-    this.somaticSubGains.forEach(gain => {
+    gains.forEach(gain => {
       try {
         gain.disconnect();
       } catch {
         // Ignore
       }
     });
-    this.somaticOscillators = [];
-    this.somaticSubGains = [];
   }
 
   /**
@@ -670,32 +776,28 @@ class WebAudioEngine {
   }
 
   private stopAmbientSound() {
-    if (this.currentAmbientSource) {
-      try {
-        this.currentAmbientSource.stop();
-        this.currentAmbientSource.disconnect();
-      } catch {
-        // Ignore
-      }
-      this.currentAmbientSource = null;
+    const src = this.currentAmbientSource;
+    const lfo = this.ambientLfo;
+    const filter = this.ambientFilter;
+    this.currentAmbientSource = null;
+    this.ambientLfo = null;
+    this.ambientFilter = null;
+
+    if (!src && !lfo && !filter) return;
+
+    if (this.ctx && this.ambientGain) {
+      this.ambientGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
+      window.setTimeout(() => {
+        try { src?.stop(); src?.disconnect(); } catch { /* ignore */ }
+        try { lfo?.stop(); lfo?.disconnect(); } catch { /* ignore */ }
+        try { filter?.disconnect(); } catch { /* ignore */ }
+      }, 200);
+      return;
     }
-    if (this.ambientLfo) {
-      try {
-        this.ambientLfo.stop();
-        this.ambientLfo.disconnect();
-      } catch {
-        // Ignore
-      }
-      this.ambientLfo = null;
-    }
-    if (this.ambientFilter) {
-      try {
-        this.ambientFilter.disconnect();
-      } catch {
-        // Ignore
-      }
-      this.ambientFilter = null;
-    }
+
+    try { src?.stop(); src?.disconnect(); } catch { /* ignore */ }
+    try { lfo?.stop(); lfo?.disconnect(); } catch { /* ignore */ }
+    try { filter?.disconnect(); } catch { /* ignore */ }
   }
 
   private startBrownNoise() {

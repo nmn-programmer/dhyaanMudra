@@ -8,21 +8,25 @@ import {
   AppSettings,
   BreathHoldRecord,
   BreathHoldTestMode,
+  BreathworkPlaylist,
   CyclePreferences,
   LungProfile,
   OutcomeCategory,
+  SessionCheckIn,
   SessionRecord,
   Technique,
   ThemeMode,
   UserStats,
 } from '../types/breathwork';
 import { DEFAULT_TECHNIQUES } from '../data/techniques';
+import { DEFAULT_PLAYLISTS } from '../data/playlists';
 import { ACHIEVEMENT_DEFINITIONS, Achievement } from '../types/achievements';
 import { DEFAULT_LUNG_PROFILE, evaluateBreathHold } from './breathHoldNorms';
 import { clearAllIdbStores, setIdbItem, STORES } from './indexedDb';
 
 const SETTINGS_KEY = 'aetheria_settings_v1';
 const CUSTOM_TECHNIQUES_KEY = 'aetheria_custom_techniques_v1';
+const CUSTOM_PLAYLISTS_KEY = 'dhyaan_custom_playlists_v1';
 const STATS_KEY = 'aetheria_stats_v1';
 const CYCLE_PREFS_KEY = 'dhyaan_cycle_prefs_v1';
 const LUNG_PROFILE_KEY = 'dhyaan_lung_profile_v1';
@@ -63,6 +67,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   prepCountdown: true,
   prepDuration: 3,
   safetyFilter: false,
+  autoRampEnabled: false,
+  stereoBinauralEnabled: true,
+  dailyGoalMinutes: 10,
+  graceDayEnabled: true,
 };
 
 const DEFAULT_STATS: UserStats = {
@@ -73,6 +81,7 @@ const DEFAULT_STATS: UserStats = {
   history: [],
   totalHoldSeconds: 0,
   unlockedAchievements: [],
+  graceDaysUsedDates: [],
 };
 
 export function sanitizeSettings(raw: Partial<AppSettings> | Record<string, unknown>): AppSettings {
@@ -142,6 +151,18 @@ export function sanitizeSettings(raw: Partial<AppSettings> | Record<string, unkn
     safetyFilter: typeof parsed.safetyFilter === 'boolean'
       ? parsed.safetyFilter
       : DEFAULT_SETTINGS.safetyFilter,
+    autoRampEnabled: typeof parsed.autoRampEnabled === 'boolean'
+      ? parsed.autoRampEnabled
+      : DEFAULT_SETTINGS.autoRampEnabled,
+    stereoBinauralEnabled: typeof parsed.stereoBinauralEnabled === 'boolean'
+      ? parsed.stereoBinauralEnabled
+      : DEFAULT_SETTINGS.stereoBinauralEnabled,
+    dailyGoalMinutes: typeof parsed.dailyGoalMinutes === 'number'
+      ? Math.max(2, Math.min(120, Math.round(parsed.dailyGoalMinutes)))
+      : DEFAULT_SETTINGS.dailyGoalMinutes,
+    graceDayEnabled: typeof parsed.graceDayEnabled === 'boolean'
+      ? parsed.graceDayEnabled
+      : DEFAULT_SETTINGS.graceDayEnabled,
   };
 }
 
@@ -265,6 +286,43 @@ export function getAllTechniques(safetyFilter = false, outcomeFilter: OutcomeCat
     all = all.filter(t => t.outcomes && t.outcomes.includes(outcomeFilter));
   }
 
+  return all;
+}
+
+export function loadCustomPlaylists(): BreathworkPlaylist[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_PLAYLISTS_KEY);
+    if (!raw) return [];
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+    return list.filter(
+      item =>
+        item &&
+        typeof item.id === 'string' &&
+        typeof item.name === 'string' &&
+        Array.isArray(item.stages) &&
+        item.stages.length > 0
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomPlaylists(list: BreathworkPlaylist[]): void {
+  try {
+    localStorage.setItem(CUSTOM_PLAYLISTS_KEY, JSON.stringify(list));
+    setIdbItem(STORES.CUSTOM_PLAYLISTS, 'all', list).catch(() => {});
+  } catch {
+    // Ignore
+  }
+}
+
+export function getAllPlaylists(safetyFilter = false): BreathworkPlaylist[] {
+  const custom = loadCustomPlaylists();
+  const all = [...DEFAULT_PLAYLISTS, ...custom];
+  if (safetyFilter) {
+    return all.filter(p => p.intensity !== 'intense');
+  }
   return all;
 }
 
@@ -395,6 +453,7 @@ export function loadUserStats(): UserStats {
       history: Array.isArray(parsed.history) ? parsed.history : [],
       totalHoldSeconds: typeof parsed.totalHoldSeconds === 'number' ? parsed.totalHoldSeconds : 0,
       unlockedAchievements: Array.isArray(parsed.unlockedAchievements) ? parsed.unlockedAchievements : [],
+      graceDaysUsedDates: Array.isArray(parsed.graceDaysUsedDates) ? parsed.graceDaysUsedDates : [],
     };
     return stats;
   } catch {
@@ -420,9 +479,20 @@ function getCalendarDayDifference(fromDateStr: string, toDateStr: string): numbe
   return Math.round((toUtc - fromUtc) / (1000 * 60 * 60 * 24));
 }
 
-export function recordSessionCompletion(record: Omit<SessionRecord, 'id' | 'timestamp' | 'date'>): UserStats {
+function addDaysToLocalDateKey(dateStr: string, deltaDays: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, (d || 1) + deltaDays);
+  return getLocalDateKey(dt);
+}
+
+export function recordSessionCompletion(
+  record: Omit<SessionRecord, 'id' | 'timestamp' | 'date'>,
+  options?: { graceDayEnabled?: boolean; customNow?: Date }
+): UserStats {
   const current = loadUserStats();
-  const now = new Date();
+  const settings = loadSettings();
+  const graceAllowed = options?.graceDayEnabled ?? settings.graceDayEnabled;
+  const now = options?.customNow ?? new Date();
   const todayStr = getLocalDateKey(now);
 
   const newRecord: SessionRecord = {
@@ -435,13 +505,31 @@ export function recordSessionCompletion(record: Omit<SessionRecord, 'id' | 'time
   };
 
   let newStreak = current.currentStreak;
+  let updatedGraceDates = [...(current.graceDaysUsedDates || [])];
+
   if (!current.lastActiveDate) {
     newStreak = 1;
   } else if (current.lastActiveDate === todayStr) {
     newStreak = Math.max(1, current.currentStreak);
   } else {
     const diffDays = getCalendarDayDifference(current.lastActiveDate, todayStr);
-    newStreak = diffDays === 1 ? current.currentStreak + 1 : 1;
+    if (diffDays === 1) {
+      newStreak = current.currentStreak + 1;
+    } else if (diffDays === 2 && graceAllowed && current.currentStreak >= 1) {
+      // One missed day (yesterday) can be bridged once every 7 days
+      const bridgedDay = addDaysToLocalDateKey(todayStr, -1);
+      const usedRecently = updatedGraceDates.some(
+        d => Math.abs(getCalendarDayDifference(d, bridgedDay)) < 7
+      );
+      if (!usedRecently) {
+        newStreak = current.currentStreak + 1;
+        updatedGraceDates = [bridgedDay, ...updatedGraceDates].slice(0, 30);
+      } else {
+        newStreak = 1;
+      }
+    } else {
+      newStreak = 1;
+    }
   }
 
   const updatedMinutes = Number((current.totalMinutes + record.durationSeconds / 60).toFixed(1));
@@ -458,6 +546,7 @@ export function recordSessionCompletion(record: Omit<SessionRecord, 'id' | 'time
     history: updatedHistory,
     totalHoldSeconds: updatedTotalHold,
     unlockedAchievements: current.unlockedAchievements || [],
+    graceDaysUsedDates: updatedGraceDates,
   };
 
   const evaluated = evaluateAchievements(draftStats, customCount);
@@ -471,6 +560,19 @@ export function recordSessionCompletion(record: Omit<SessionRecord, 'id' | 'time
     unlockedAchievements: Array.from(unlockedSet),
   };
 
+  saveUserStats(updatedStats);
+  return updatedStats;
+}
+
+export function updateSessionCheckIn(sessionId: string, checkIn: SessionCheckIn): UserStats {
+  const current = loadUserStats();
+  const updatedHistory = (current.history || []).map(sess =>
+    sess.id === sessionId ? { ...sess, checkIn } : sess
+  );
+  const updatedStats: UserStats = {
+    ...current,
+    history: updatedHistory,
+  };
   saveUserStats(updatedStats);
   return updatedStats;
 }
@@ -731,15 +833,84 @@ export function computeEnhancedAnalytics(stats: UserStats): EnhancedAnalytics {
   };
 }
 
+export function calculateTodayGoalProgress(
+  history: SessionRecord[],
+  dailyGoalMinutes: number,
+  referenceDate: Date = new Date()
+): { todayMinutes: number; goalMinutes: number; pct: number; goalMet: boolean } {
+  const todayKey = getLocalDateKey(referenceDate);
+  const todaySecs = (history || [])
+    .filter(s => s.date === todayKey)
+    .reduce((acc, s) => acc + (s.durationSeconds || 0), 0);
+  const todayMinutes = Number((todaySecs / 60).toFixed(1));
+  const goalMinutes = Math.max(2, dailyGoalMinutes || 10);
+  const pct = Math.min(100, Math.round((todayMinutes / goalMinutes) * 100));
+  return { todayMinutes, goalMinutes, pct, goalMet: todayMinutes >= goalMinutes };
+}
+
+export interface TechniqueEffectivenessSummary {
+  techniqueName: string;
+  ratedSessions: number;
+  avgPostScore: number;
+  avgDelta: number;
+  topDimension: string;
+}
+
+export function computeCheckInEffectiveness(
+  history: SessionRecord[]
+): TechniqueEffectivenessSummary[] {
+  const byTech = new Map<
+    string,
+    { scores: number[]; deltas: number[]; dimCounts: Record<string, number> }
+  >();
+
+  (history || []).forEach(sess => {
+    if (!sess.checkIn) return;
+    const key = sess.playlistName || sess.techniqueName;
+    const entry = byTech.get(key) || { scores: [], deltas: [], dimCounts: {} };
+    entry.scores.push(sess.checkIn.scoreAfter);
+    if (typeof sess.checkIn.delta === 'number') {
+      entry.deltas.push(sess.checkIn.delta);
+    }
+    const dim = sess.checkIn.dimension || 'calm';
+    entry.dimCounts[dim] = (entry.dimCounts[dim] || 0) + 1;
+    byTech.set(key, entry);
+  });
+
+  const summaries: TechniqueEffectivenessSummary[] = [];
+  byTech.forEach((val, techniqueName) => {
+    const avgPostScore = Number(
+      (val.scores.reduce((a, b) => a + b, 0) / val.scores.length).toFixed(1)
+    );
+    const avgDelta =
+      val.deltas.length > 0
+        ? Number((val.deltas.reduce((a, b) => a + b, 0) / val.deltas.length).toFixed(1))
+        : 0;
+    const topDimension =
+      Object.entries(val.dimCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'calm';
+
+    summaries.push({
+      techniqueName,
+      ratedSessions: val.scores.length,
+      avgPostScore,
+      avgDelta,
+      topDimension,
+    });
+  });
+
+  return summaries.sort((a, b) => b.avgDelta - a.avgDelta || b.avgPostScore - a.avgPostScore);
+}
+
 export function exportAllDataAsJSON(): string {
   const exportPayload = {
     app: 'Dhyaan Mudra',
-    schemaVersion: 2,
+    schemaVersion: 3,
     exportTimestamp: Date.now(),
     exportDate: new Date().toISOString(),
     settings: loadSettings(),
     stats: loadUserStats(),
     customTechniques: loadCustomTechniques(),
+    customPlaylists: loadCustomPlaylists(),
     cyclePreferences: loadCyclePreferences(),
     lungProfile: loadLungProfile(),
     breathHoldRecords: loadBreathHoldRecords(),
@@ -760,6 +931,9 @@ export function importDataFromJSON(jsonString: string): boolean {
     }
     if (Array.isArray(data.customTechniques)) {
       saveCustomTechniques(data.customTechniques);
+    }
+    if (Array.isArray(data.customPlaylists)) {
+      saveCustomPlaylists(data.customPlaylists);
     }
     if (data.cyclePreferences && typeof data.cyclePreferences === 'object') {
       saveCyclePreferences(data.cyclePreferences);
@@ -797,6 +971,7 @@ export function wipeAllDataAndReset(): void {
   try {
     localStorage.removeItem(SETTINGS_KEY);
     localStorage.removeItem(CUSTOM_TECHNIQUES_KEY);
+    localStorage.removeItem(CUSTOM_PLAYLISTS_KEY);
     localStorage.removeItem(STATS_KEY);
     localStorage.removeItem(CYCLE_PREFS_KEY);
     localStorage.removeItem(LUNG_PROFILE_KEY);

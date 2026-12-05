@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   X, Clock, Repeat, Infinity as InfinityIcon, Plus,
   Trash2, History, BookmarkCheck
 } from 'lucide-react';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { Technique } from '../types/breathwork';
 import {
   loadCyclePreferences,
@@ -24,17 +25,11 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
   onSetCycles,
   onClose,
 }) => {
+  const modalRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, modalRef, onClose);
   const [cyclePrefs, setCyclePrefs] = useState(() => loadCyclePreferences());
   const [isAddingPreset, setIsAddingPreset] = useState(false);
   const [newPresetValue, setNewPresetValue] = useState<number>(10);
-
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose]);
 
   const totalCycleSeconds = technique.steps.reduce((acc, s) => acc + s.duration, 0);
 
@@ -91,7 +86,9 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
       aria-label="Configure practice target cycles"
     >
       <div
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-2xl p-6 relative flex flex-col max-h-[90dvh] overflow-y-auto no-scrollbar animate-sheet-in"
+        ref={modalRef}
+        tabIndex={-1}
+        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-2xl p-6 relative flex flex-col max-h-[90dvh] overflow-y-auto no-scrollbar animate-sheet-in focus:outline-none"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">

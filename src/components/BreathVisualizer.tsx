@@ -191,82 +191,38 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
 
       const isLight = activeTheme === 'light';
 
-      // Theme-calibrated Botanical Emerald + Teal + Warm Amber palette
-      let primaryGlow = isLight ? 'rgba(5, 150, 105, 0.24)' : 'rgba(16, 185, 129, 0.42)';
-      let accentGlow = isLight ? 'rgba(16, 185, 129, 0.34)' : 'rgba(52, 211, 153, 0.62)';
-      let faintGlow = isLight ? 'rgba(13, 148, 136, 0.10)' : 'rgba(16, 185, 129, 0.16)';
-      let coronaGlow = isLight ? 'rgba(5, 150, 105, 0.03)' : 'rgba(5, 150, 105, 0.04)';
-      let coreCenter = isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(236, 253, 245, 0.88)';
+      // Theme-calibrated Zen Ring colors
       let ringColor = isLight ? 'rgba(4, 120, 87, 0.55)' : 'rgba(110, 231, 183, 0.58)';
 
       if (currentTarget === 'coherence') {
-        primaryGlow = isLight ? 'rgba(13, 148, 136, 0.24)' : 'rgba(20, 184, 166, 0.44)';
-        accentGlow = isLight ? 'rgba(20, 184, 166, 0.34)' : 'rgba(45, 212, 191, 0.62)';
-        faintGlow = isLight ? 'rgba(13, 148, 136, 0.11)' : 'rgba(20, 184, 166, 0.16)';
         ringColor = isLight ? 'rgba(15, 118, 110, 0.58)' : 'rgba(94, 234, 212, 0.62)';
       } else if (currentTarget === 'energy') {
-        primaryGlow = isLight ? 'rgba(16, 185, 129, 0.22)' : 'rgba(16, 185, 129, 0.42)';
-        accentGlow = isLight ? 'rgba(217, 119, 6, 0.30)' : 'rgba(245, 158, 11, 0.56)';
-        faintGlow = isLight ? 'rgba(217, 119, 6, 0.10)' : 'rgba(245, 158, 11, 0.15)';
         ringColor = isLight ? 'rgba(180, 83, 9, 0.52)' : 'rgba(252, 211, 77, 0.58)';
       }
 
-      if (mode === 'fluid-orb') {
-        const outerGlowRadius = Math.min(r * 1.24, safeRadiusLimit);
-        const outerGrad = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, outerGlowRadius);
-        outerGrad.addColorStop(0.0, primaryGlow);
-        outerGrad.addColorStop(0.32, accentGlow);
-        outerGrad.addColorStop(0.62, faintGlow);
-        outerGrad.addColorStop(0.86, coronaGlow);
-        outerGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+      const ringsCount = 5;
+      const ringStep = r / ringsCount;
 
-        ctx.fillStyle = outerGrad;
-        ctx.beginPath();
-        ctx.arc(cx, cy, outerGlowRadius, 0, Math.PI * 2);
-        ctx.fill();
-
-        const orbGrad = ctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r);
-        orbGrad.addColorStop(0, coreCenter);
-        orbGrad.addColorStop(0.45, accentGlow);
-        orbGrad.addColorStop(0.85, primaryGlow);
-        orbGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-
-        ctx.fillStyle = orbGrad;
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Crisp hairline rim
+      for (let i = 1; i <= ringsCount; i++) {
+        const curR = ringStep * i;
         ctx.strokeStyle = ringColor;
-        ctx.lineWidth = isLight ? 1.8 : 2;
-        ctx.beginPath();
-        ctx.arc(cx, cy, r * 0.97, 0, Math.PI * 2);
-        ctx.stroke();
-      } else {
-        const ringsCount = 5;
-        const ringStep = r / ringsCount;
+        ctx.lineWidth = i === ringsCount ? 2.4 : 1.25;
+        ctx.globalAlpha = 0.25 + (i / ringsCount) * 0.65;
 
-        for (let i = 1; i <= ringsCount; i++) {
-          const curR = ringStep * i;
-          ctx.strokeStyle = ringColor;
-          ctx.lineWidth = i === ringsCount ? 2.4 : 1.25;
-          ctx.globalAlpha = 0.25 + (i / ringsCount) * 0.65;
-
-          ctx.save();
-          ctx.translate(cx, cy);
-          ctx.rotate(i % 2 === 0 ? stateRef.current.rotAngle : -stateRef.current.rotAngle * 0.75);
-          if (i % 2 === 1) {
-            ctx.setLineDash([8, 12]);
-          } else {
-            ctx.setLineDash([]);
-          }
-          ctx.beginPath();
-          ctx.arc(0, 0, curR, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(i % 2 === 0 ? stateRef.current.rotAngle : -stateRef.current.rotAngle * 0.75);
+        if (i % 2 === 1) {
+          ctx.setLineDash([8, 12]);
+        } else {
+          ctx.setLineDash([]);
         }
-        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
       }
+      ctx.globalAlpha = 1;
 
       if (scheduleNext && isVisible && stateRef.current.isRunning) {
         animFrameRef.current = requestAnimationFrame(renderLoop);
