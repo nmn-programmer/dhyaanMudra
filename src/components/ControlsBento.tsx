@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import {
   Music, Eye, Sliders, Database, Sun, Moon, Play, Radio, Waves, Wind,
-  Vibrate, Monitor, ShieldAlert, Timer, Download, Upload, Trash2, Mic, Volume2
+  Vibrate, Monitor, ShieldAlert, Timer, Download, Upload, Trash2, Mic, Volume2,
+  Headphones, TrendingUp, Target, ShieldCheck
 } from 'lucide-react';
 import {
   AppSettings, AudioGuidanceType, AmbientSoundType, VisualizerMode,
@@ -355,6 +356,32 @@ export const ControlsBento: React.FC<ControlsBentoProps> = ({
                 className="w-full accent-[var(--contrast)] h-1.5 cursor-pointer"
               />
             )}
+
+            {/* True Stereo Binaural Panning */}
+            <div className="flex items-center justify-between pt-2 border-t border-[var(--border-hairline)]">
+              <div className="flex items-center gap-2">
+                <Headphones className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                <div>
+                  <div className="text-xs font-medium text-[var(--ink-primary)]">True Stereo Binaural</div>
+                  <div className="text-[11px] text-[var(--ink-muted)]">Spatial L/R headphones split (off = speaker mono)</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.stereoBinauralEnabled}
+                onClick={() => onUpdateSettings({ stereoBinauralEnabled: !settings.stereoBinauralEnabled })}
+                className={`w-11 h-6 rounded-full transition-colors relative shrink-0 ${
+                  settings.stereoBinauralEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--surface-subtle)] border border-[var(--border-hairline)]'
+                }`}
+              >
+                <span
+                  className={`block w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-apple ${
+                    settings.stereoBinauralEnabled ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         </div>
       </BentoSection>
@@ -506,6 +533,88 @@ export const ControlsBento: React.FC<ControlsBentoProps> = ({
               <span
                 className={`block w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-apple ${
                   settings.wakeLockEnabled ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between pt-2 border-t border-[var(--border-hairline)]">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
+                <TrendingUp className="w-4 h-4 text-[var(--accent)]" />
+                <span>Auto-Ramp Pace Ladder</span>
+              </div>
+              <p className="text-[11px] text-[var(--ink-muted)] pl-6">
+                Gently adds +0.5s exhale &amp; holds every 2 cycles
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.autoRampEnabled}
+              onClick={() => onUpdateSettings({ autoRampEnabled: !settings.autoRampEnabled })}
+              className={`w-11 h-6 rounded-full transition-colors relative shrink-0 ${
+                settings.autoRampEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--surface-subtle)] border border-[var(--border-hairline)]'
+              }`}
+            >
+              <span
+                className={`block w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-apple ${
+                  settings.autoRampEnabled ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="pt-2 border-t border-[var(--border-hairline)]">
+            <div className="flex items-center justify-between text-xs mb-1.5">
+              <span className="flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+                <Target className="w-3.5 h-3.5 text-[var(--teal)]" />
+                <span>Daily Practice Goal</span>
+              </span>
+              <span className="font-mono tabular-nums text-[var(--accent-ink)]">
+                {settings.dailyGoalMinutes}m / day
+              </span>
+            </div>
+            <div className="grid grid-cols-5 gap-1">
+              {[5, 10, 15, 20, 30].map(mins => (
+                <button
+                  key={mins}
+                  type="button"
+                  onClick={() => onUpdateSettings({ dailyGoalMinutes: mins })}
+                  className={`min-h-[32px] py-1 rounded-xl text-xs font-mono tabular-nums border transition ${
+                    settings.dailyGoalMinutes === mins
+                      ? 'bg-[var(--surface-active)] border-[var(--border-strong)] text-[var(--accent-ink)] font-semibold'
+                      : 'bg-[var(--surface-subtle)] border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {mins}m
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between pt-2 border-t border-[var(--border-hairline)]">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
+                <ShieldCheck className="w-4 h-4 text-[var(--teal)]" />
+                <span>Weekly Streak Grace Day</span>
+              </div>
+              <p className="text-[11px] text-[var(--ink-muted)] pl-6">
+                Protect streak across 1 rest day per week
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.graceDayEnabled}
+              onClick={() => onUpdateSettings({ graceDayEnabled: !settings.graceDayEnabled })}
+              className={`w-11 h-6 rounded-full transition-colors relative shrink-0 ${
+                settings.graceDayEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--surface-subtle)] border border-[var(--border-hairline)]'
+              }`}
+            >
+              <span
+                className={`block w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-apple ${
+                  settings.graceDayEnabled ? 'translate-x-6' : 'translate-x-1'
                 }`}
               />
             </button>

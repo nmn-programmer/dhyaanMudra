@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Search, X, Plus, Info, ShieldAlert, Sparkles, Wind, Flame, Layers, Check, Compass
+  Search, X, Plus, Info, ShieldAlert, Sparkles, Wind, Flame, Layers, Check, Compass, ListMusic, Edit3
 } from 'lucide-react';
 import { OutcomeCategory, Technique } from '../types/breathwork';
 import { BentoSection } from './BentoSection';
@@ -14,7 +14,9 @@ interface ExploreBentoProps {
   onSelectTechnique: (tech: Technique) => void;
   onOpenInfoModal: (tech: Technique) => void;
   onOpenPatternStudio: () => void;
+  onEditCustomTechnique?: (tech: Technique) => void;
   onOpenMoodRecommender: () => void;
+  onOpenPlaylists: () => void;
   compact?: boolean;
 }
 
@@ -45,7 +47,9 @@ export const ExploreBento: React.FC<ExploreBentoProps> = ({
   onSelectTechnique,
   onOpenInfoModal,
   onOpenPatternStudio,
+  onEditCustomTechnique,
   onOpenMoodRecommender,
+  onOpenPlaylists,
   compact = false,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -189,15 +193,28 @@ export const ExploreBento: React.FC<ExploreBentoProps> = ({
             </div>
           </button>
 
-          <button
-            type="button"
-            onClick={() => onOpenInfoModal(tech)}
-            aria-label={`View science and cycle options for ${tech.name}`}
-            title="Science & Cycle Options"
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-          >
-            <Info className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-0.5 shrink-0">
+            {tech.isCustom && onEditCustomTechnique && (
+              <button
+                type="button"
+                onClick={() => onEditCustomTechnique(tech)}
+                aria-label={`Edit custom rhythm ${tech.name}`}
+                title="Edit custom rhythm"
+                className="w-8 h-9 rounded-xl flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--accent-ink)] hover:bg-[var(--surface-subtle)] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onOpenInfoModal(tech)}
+              aria-label={`View science and cycle options for ${tech.name}`}
+              title="Science & Cycle Options"
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            >
+              <Info className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -228,6 +245,16 @@ export const ExploreBento: React.FC<ExploreBentoProps> = ({
             </button>
           )}
         </div>
+
+        <button
+          type="button"
+          onClick={onOpenPlaylists}
+          title="Multi-stage curated breathwork stacks & flow builder"
+          className="min-h-[40px] px-3 py-2 rounded-xl bg-[var(--surface-active)] hover:bg-[var(--surface-hover)] border border-[var(--border-strong)] text-[var(--accent-ink)] text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 whitespace-nowrap shrink-0 shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+        >
+          <ListMusic className="w-4 h-4 shrink-0 text-[var(--teal)]" />
+          <span>{compact ? 'Stacks' : 'Breathwork Stacks'}</span>
+        </button>
 
         <button
           type="button"

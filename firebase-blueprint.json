@@ -33,6 +33,10 @@
         "prepCountdown": { "type": "boolean" },
         "prepDuration": { "type": "number" },
         "safetyFilter": { "type": "boolean" },
+        "autoRampEnabled": { "type": "boolean" },
+        "stereoBinauralEnabled": { "type": "boolean" },
+        "dailyGoalMinutes": { "type": "number" },
+        "graceDayEnabled": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       }
     },
@@ -47,6 +51,7 @@
         "lastActiveDate": { "type": "string", "maxLength": 32 },
         "totalHoldSeconds": { "type": "number" },
         "unlockedAchievements": { "type": "array" },
+        "graceDaysUsedDates": { "type": "array" },
         "updatedAt": { "type": "string", "format": "date-time" }
       }
     },
@@ -63,7 +68,10 @@
         "durationSeconds": { "type": "number" },
         "completedCycles": { "type": "number" },
         "holdSeconds": { "type": "number" },
-        "avgCycleSeconds": { "type": "number" }
+        "avgCycleSeconds": { "type": "number" },
+        "playlistId": { "type": "string", "maxLength": 128 },
+        "playlistName": { "type": "string", "maxLength": 160 },
+        "checkIn": { "type": "object" }
       },
       "required": ["id", "date", "timestamp", "techniqueId", "durationSeconds"]
     },
@@ -108,6 +116,20 @@
         "notes": { "type": "string", "maxLength": 300 }
       },
       "required": ["id", "mode", "durationSeconds", "date", "timestamp"]
+    },
+    "CustomPlaylist": {
+      "title": "CustomPlaylist",
+      "description": "User-built multi-stage breathwork playlist sequence.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "category": { "type": "string", "enum": ["morning", "focus", "stress", "sleep", "athletic", "custom"] },
+        "stages": { "type": "array" },
+        "isCustom": { "type": "boolean" }
+      },
+      "required": ["id", "name", "stages"]
     }
   },
   "firestore": {
@@ -130,6 +152,10 @@
     "/users/{userId}/custom_techniques/{techniqueId}": {
       "schema": { "$ref": "#/entities/CustomTechnique" },
       "description": "Custom rhythms created in Custom Pattern Studio."
+    },
+    "/users/{userId}/custom_playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/CustomPlaylist" },
+      "description": "User-created multi-stage breathwork playlists."
     },
     "/users/{userId}/profile/{docId}": {
       "schema": { "$ref": "#/entities/LungProfile" },

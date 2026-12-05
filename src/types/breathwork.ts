@@ -90,6 +90,14 @@ export interface AppSettings {
   prepCountdown: boolean;
   prepDuration: number; // 0 (off), 3, 5, 10 seconds
   safetyFilter: boolean;
+  /** Progressive Pace Ladder: gently extends exhale & holds by +0.5s every 2 cycles */
+  autoRampEnabled: boolean;
+  /** True stereo L/R headphone binaural entrainment vs speaker-safe monaural mode */
+  stereoBinauralEnabled: boolean;
+  /** Daily practice goal in minutes for the Insights goal ring */
+  dailyGoalMinutes: number;
+  /** Allow 1 recovery/grace day per 7-day rolling window without breaking streak */
+  graceDayEnabled: boolean;
 }
 
 export interface CyclePreferences {
@@ -109,6 +117,15 @@ export interface AuthUser {
   providerId?: string;
 }
 
+export type CheckInDimension = 'calm' | 'focus' | 'energized';
+
+export interface SessionCheckIn {
+  dimension: CheckInDimension;
+  scoreBefore?: number; // 1-5
+  scoreAfter: number; // 1-5
+  delta?: number;
+}
+
 export interface SessionRecord {
   id: string;
   date: string; // Local YYYY-MM-DD
@@ -121,6 +138,9 @@ export interface SessionRecord {
   cyclesCompleted?: number;
   holdSeconds?: number;
   avgCycleSeconds?: number;
+  playlistId?: string;
+  playlistName?: string;
+  checkIn?: SessionCheckIn;
 }
 
 export interface UserStats {
@@ -132,6 +152,8 @@ export interface UserStats {
   totalHoldSeconds?: number;
   unlockedAchievements?: string[];
   achievements?: string[];
+  /** Calendar YYYY-MM-DD dates bridged automatically via weekly grace protection */
+  graceDaysUsedDates?: string[];
 }
 
 /* =========================================================================
@@ -204,3 +226,37 @@ export interface MoodRecommendationMatch {
   reasons: string[];
   cautionNote?: string;
 }
+
+/* =========================================================================
+ * Multi-Stage Breathwork Playlists / Session Stacks
+ * ========================================================================= */
+
+export type PlaylistCategory =
+  | 'morning'
+  | 'focus'
+  | 'stress'
+  | 'sleep'
+  | 'athletic'
+  | 'custom';
+
+export interface PlaylistStage {
+  techniqueId: string;
+  cycles: number;
+  transitionNote?: string;
+}
+
+export interface BreathworkPlaylist {
+  id: string;
+  name: string;
+  subtitle: string;
+  category: PlaylistCategory;
+  intensity: 'gentle' | 'moderate' | 'intense';
+  stages: PlaylistStage[];
+  benefits: string[];
+  whyItWorks: string;
+  whenToUse: string;
+  stomachNote: string;
+  whoShouldAvoid?: string[];
+  isCustom?: boolean;
+}
+

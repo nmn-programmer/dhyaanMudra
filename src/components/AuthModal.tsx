@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   X, Mail, Lock, User as UserIcon, Eye, EyeOff,
   AlertCircle, HardDrive, Cloud, ArrowRight, Download, Upload, CheckCircle2, LogOut
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { DhyaanMudraLogo } from './DhyaanMudraLogo';
 import { downloadSanctuaryBackup, importDataFromJSON } from '../utils/storage';
 import { cloudSync } from '../services/cloudSyncService';
@@ -40,14 +41,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [backupStatus, setBackupStatus] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  const modalRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(isOpen, modalRef, onClose);
 
   if (!isOpen) return null;
 
@@ -175,8 +170,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       aria-label={isSignedIn ? 'Profile and Data Backup' : 'Sign in and Data Backup'}
     >
       <div
+        ref={modalRef}
+        tabIndex={-1}
         onClick={e => e.stopPropagation()}
-        className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto no-scrollbar bg-[var(--surface)] border border-[var(--border-hairline)] rounded-3xl p-5 sm:p-6 shadow-[var(--shadow-elevated)] animate-sheet-in"
+        className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto no-scrollbar bg-[var(--surface)] border border-[var(--border-hairline)] rounded-3xl p-5 sm:p-6 shadow-[var(--shadow-elevated)] animate-sheet-in focus:outline-none"
       >
         <button
           type="button"

@@ -41,6 +41,14 @@ service cloud.firestore {
         && data.activityLevel in ['sedentary', 'moderate', 'athletic'];
     }
 
+    function isValidCustomPlaylist(data) {
+      return data.keys().hasAll(['id', 'name', 'stages'])
+        && data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.stages is list && data.stages.size() >= 1 && data.stages.size() <= 10
+        && (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 240));
+    }
+
     // Main User Document & Subcollections (strictly owner-isolated)
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
@@ -70,7 +78,9 @@ service cloud.firestore {
         allow list: if isOwner(userId);
         allow create, update: if isOwner(userId)
           && isValidId(sessionId)
-          && (!('techniqueName' in incoming()) || (incoming().techniqueName is string && incoming().techniqueName.size() <= 160));
+          && (!('techniqueName' in incoming()) || (incoming().techniqueName is string && incoming().techniqueName.size() <= 160))
+          && (!('playlistId' in incoming()) || (incoming().playlistId is string && incoming().playlistId.size() <= 128))
+          && (!('playlistName' in incoming()) || (incoming().playlistName is string && incoming().playlistName.size() <= 160));
         allow delete: if isOwner(userId) && isValidId(sessionId);
       }
 
@@ -82,6 +92,14 @@ service cloud.firestore {
           && isValidId(techniqueId)
           && (!('name' in incoming()) || (incoming().name is string && incoming().name.size() <= 120));
         allow delete: if isOwner(userId) && isValidId(techniqueId);
+      }
+
+      // User Custom Breathwork Playlists: /users/{userId}/custom_playlists/{playlistId}
+      match /custom_playlists/{playlistId} {
+        allow get: if isOwner(userId) && isValidId(playlistId);
+        allow list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(playlistId) && isValidCustomPlaylist(incoming());
+        allow delete: if isOwner(userId) && isValidId(playlistId);
       }
 
       // User Lung Calibration Profile: /users/{userId}/profile/{docId}

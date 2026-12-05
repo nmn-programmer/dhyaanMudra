@@ -1,8 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
 import {
-  X, Wind, Compass, BarChart3, Sliders, Plus, Sun, Moon, Maximize2
+  X, Wind, Compass, BarChart3, Sliders, Plus, Sun, Moon, Maximize2, ListMusic
 } from 'lucide-react';
 import { AppView, ThemeMode } from '../types/breathwork';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { DhyaanMudraLogo } from './DhyaanMudraLogo';
 import { PWAInstallButton } from './PWAInstallButton';
 import { UserAuthChip } from './UserAuthChip';
@@ -16,6 +17,7 @@ interface HamburgerDrawerProps {
   onToggleTheme: () => void;
   onOpenControls: () => void;
   onOpenPatternStudio: () => void;
+  onOpenPlaylists?: () => void;
   onEnterFullscreen: () => void;
   onOpenAuthModal: () => void;
   onDataRestored?: () => void;
@@ -30,18 +32,13 @@ export const HamburgerDrawer: React.FC<HamburgerDrawerProps> = ({
   onToggleTheme,
   onOpenControls,
   onOpenPatternStudio,
+  onOpenPlaylists,
   onEnterFullscreen,
   onOpenAuthModal,
   onDataRestored,
 }) => {
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, onClose]);
+  const navRef = useRef<HTMLElement>(null);
+  useFocusTrap(isOpen, navRef, onClose);
 
   if (!isOpen) return null;
 
@@ -75,8 +72,10 @@ export const HamburgerDrawer: React.FC<HamburgerDrawerProps> = ({
       aria-label="Navigation menu"
     >
       <nav
+        ref={navRef}
+        tabIndex={-1}
         onClick={e => e.stopPropagation()}
-        className="w-[82vw] max-w-[320px] h-full bg-[var(--surface)] border-r border-[var(--border-hairline)] shadow-2xl p-5 flex flex-col justify-between overflow-y-auto no-scrollbar animate-drawer-left"
+        className="w-[82vw] max-w-[320px] h-full bg-[var(--surface)] border-r border-[var(--border-hairline)] shadow-2xl p-5 flex flex-col justify-between overflow-y-auto no-scrollbar animate-drawer-left focus:outline-none"
       >
         <div className="space-y-6">
           {/* Header */}
@@ -152,6 +151,20 @@ export const HamburgerDrawer: React.FC<HamburgerDrawerProps> = ({
               <Plus className="w-4 h-4 text-[var(--accent)]" />
               <span>Custom Pattern Studio</span>
             </button>
+
+            {onOpenPlaylists && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenPlaylists();
+                }}
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl flex items-center gap-3 text-sm font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition"
+              >
+                <ListMusic className="w-4 h-4 text-[var(--teal)]" />
+                <span>Breathwork Stacks &amp; Flows</span>
+              </button>
+            )}
 
             <button
               type="button"
