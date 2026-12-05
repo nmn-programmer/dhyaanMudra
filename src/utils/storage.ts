@@ -22,7 +22,7 @@ import { DEFAULT_TECHNIQUES } from '../data/techniques';
 import { DEFAULT_PLAYLISTS } from '../data/playlists';
 import { ACHIEVEMENT_DEFINITIONS, Achievement } from '../types/achievements';
 import { DEFAULT_LUNG_PROFILE, evaluateBreathHold } from './breathHoldNorms';
-import { clearAllIdbStores, setIdbItem, STORES } from './indexedDb';
+import { clearAllIdbStores, deleteIdbBreathHoldRecord, replaceIdbBreathHoldRecords, setIdbItem, STORES } from './indexedDb';
 
 const SETTINGS_KEY = 'aetheria_settings_v1';
 const CUSTOM_TECHNIQUES_KEY = 'aetheria_custom_techniques_v1';
@@ -31,6 +31,7 @@ const STATS_KEY = 'aetheria_stats_v1';
 const CYCLE_PREFS_KEY = 'dhyaan_cycle_prefs_v1';
 const LUNG_PROFILE_KEY = 'dhyaan_lung_profile_v1';
 const BREATH_HOLD_KEY = 'dhyaan_breath_hold_records_v1';
+const LAST_TECHNIQUE_KEY = 'dhyaan_last_technique_v1';
 
 export function getLocalDateKey(date: Date = new Date()): string {
   const y = date.getFullYear();
@@ -289,6 +290,25 @@ export function getAllTechniques(safetyFilter = false, outcomeFilter: OutcomeCat
   return all;
 }
 
+export function loadLastTechniqueId(): string | null {
+  try {
+    const id = localStorage.getItem(LAST_TECHNIQUE_KEY);
+    return id && id.trim() ? id.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLastTechniqueId(techniqueId: string): void {
+  try {
+    if (techniqueId && techniqueId.trim()) {
+      localStorage.setItem(LAST_TECHNIQUE_KEY, techniqueId.trim());
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export function loadCustomPlaylists(): BreathworkPlaylist[] {
   try {
     const raw = localStorage.getItem(CUSTOM_PLAYLISTS_KEY);
@@ -392,10 +412,13 @@ export function loadBreathHoldRecords(): BreathHoldRecord[] {
   }
 }
 
-export function saveBreathHoldRecords(records: BreathHoldRecord[]): void {
+export function saveBreathHoldRecords(records: BreathHoldRecord[], syncToIdb = true): void {
   try {
     const sorted = [...records].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 200);
     localStorage.setItem(BREATH_HOLD_KEY, JSON.stringify(sorted));
+    if (syncToIdb) {
+      replaceIdbBreathHoldRecords(sorted).catch(() => {});
+    }
   } catch {
     // Ignore
   }
@@ -423,7 +446,7 @@ export function recordBreathHoldTest(
 
   const current = loadBreathHoldRecords();
   const updated = [newRecord, ...current].slice(0, 200);
-  saveBreathHoldRecords(updated);
+  saveBreathHoldRecords(updated, false);
   setIdbItem(STORES.BREATH_HOLD_TESTS, null, newRecord).catch(() => {});
 
   return { record: newRecord, allRecords: updated };
@@ -432,7 +455,8 @@ export function recordBreathHoldTest(
 export function deleteBreathHoldRecord(id: string): BreathHoldRecord[] {
   const current = loadBreathHoldRecords();
   const updated = current.filter(r => r.id !== id);
-  saveBreathHoldRecords(updated);
+  saveBreathHoldRecords(updated, false);
+  deleteIdbBreathHoldRecord(id).catch(() => {});
   return updated;
 }
 
@@ -976,6 +1000,7 @@ export function wipeAllDataAndReset(): void {
     localStorage.removeItem(CYCLE_PREFS_KEY);
     localStorage.removeItem(LUNG_PROFILE_KEY);
     localStorage.removeItem(BREATH_HOLD_KEY);
+    localStorage.removeItem(LAST_TECHNIQUE_KEY);
     void clearAllIdbStores();
   } catch (err) {
     console.error('Failed to wipe data:', err);

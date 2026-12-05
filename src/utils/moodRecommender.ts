@@ -1,6 +1,6 @@
 /**
  * Deterministic Mood-to-Protocol Recommendation Engine
- * Matches user's current mood, target mood, available time, and physiological constraints
+ * Matches user's current mood, target mood, and physiological constraints
  * against all seeded & custom breathwork routines with strict safety exclusions.
  */
 
@@ -14,7 +14,7 @@ export function recommendTechniques(
   techniques: Technique[],
   query: MoodRecommendationQuery
 ): MoodRecommendationMatch[] {
-  const { currentMood, targetMood, availableMinutes, conditions } = query;
+  const { currentMood, targetMood, conditions } = query;
   const hasFullStomach = conditions.includes('full-stomach');
   const hasCongestion = conditions.includes('nasal-congestion');
   const isBedtime = conditions.includes('bedtime');
@@ -146,20 +146,18 @@ export function recommendTechniques(
       score += 15;
     }
 
-    // 5. Time budget & cycle calculation
+    // 5. Natural protocol cycle & duration calculation
     const cycleSecs = Math.max(4, tech.steps.reduce((acc, s) => acc + s.duration, 0));
-    const targetSecs = Math.max(60, availableMinutes * 60);
-    const computedCycles = Math.max(2, Math.min(40, Math.round(targetSecs / cycleSecs)));
+    const computedCycles = Math.max(
+      2,
+      Math.min(
+        40,
+        tech.recommendedMinutes
+          ? Math.round((tech.recommendedMinutes * 60) / cycleSecs)
+          : tech.defaultCycles || 6
+      )
+    );
     const estimatedMinutes = Math.max(1, Math.round((computedCycles * cycleSecs) / 60));
-
-    // Short 2-3 minute quick resets slightly favor rapid-acting protocols
-    if (availableMinutes <= 3 && (tech.id === 'physiological-sigh' || tech.id === 'box-breathing' || tech.id === '4-7-8-relax')) {
-      score += 10;
-      reasons.push(`Fits cleanly into a ${availableMinutes}-minute reset`);
-    } else if (availableMinutes >= 10 && tech.id === 'resonance-coherent') {
-      score += 12;
-      reasons.push('Ideal sustained flow for 10+ minute sessions');
-    }
 
     results.push({
       technique: tech,

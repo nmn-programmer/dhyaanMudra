@@ -1,14 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  Activity,
-  AlertTriangle,
   Award,
   CheckCircle2,
-  HeartPulse,
-  Info,
   Play,
-  RotateCcw,
-  Square,
   Trash2,
   TrendingUp,
   UserCheck,
@@ -19,18 +13,21 @@ import {
   AgeGroup,
   BreathHoldRecord,
   BreathHoldTestMode,
+  FeatureGuideId,
   GenderIdentity,
   LungProfile,
 } from '../types/breathwork';
 import { evaluateBreathHold, getNormativeBands } from '../utils/breathHoldNorms';
+import { InfoTriggerButton } from './FeatureInfoModal';
 
-interface BreathHoldLabProps {
+interface BreathHoldTrackerProps {
   lungProfile: LungProfile;
   records: BreathHoldRecord[];
   onUpdateProfile: (profile: LungProfile) => void;
-  onSaveRecord: (mode: BreathHoldTestMode, durationSeconds: number, notes?: string) => BreathHoldRecord;
   onDeleteRecord: (id: string) => void;
   onStartRecommendedTechnique: (techniqueId: string) => void;
+  onOpenTestModal: () => void;
+  onOpenFeatureInfo: (id: FeatureGuideId) => void;
 }
 
 const AGE_GROUPS: { id: AgeGroup; label: string }[] = [
@@ -53,102 +50,21 @@ const ACTIVITY_LEVELS: { id: ActivityLevel; label: string }[] = [
 ];
 
 /**
- * Breath Hold Lab & Lung Health Tracker.
- * Supports both BOLT (CO2 tolerance after normal exhale) and Max Hold (voluntary retention)
- * with age/gender/activity normative calibration, interactive stopwatch, SVG trend chart,
- * and historical record management.
+ * Pure Analytics Tracker rendered inside InsightsView (zero stopwatch clutter).
+ * Displays KPIs, touch/keyboard-accessible SVG Trend Chart, Demographic Reference Table,
+ * Trial History Log, and a clean "Take Breath Hold Test" trigger.
  */
-export const BreathHoldLab: React.FC<BreathHoldLabProps> = ({
+export const BreathHoldTracker: React.FC<BreathHoldTrackerProps> = ({
   lungProfile,
   records,
   onUpdateProfile,
-  onSaveRecord,
   onDeleteRecord,
   onStartRecommendedTechnique,
+  onOpenTestModal,
+  onOpenFeatureInfo,
 }) => {
   const [mode, setMode] = useState<BreathHoldTestMode>('bolt');
-  const [isRunning, setIsRunning] = useState(false);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [lastSavedId, setLastSavedId] = useState<string | null>(null);
-  const [hoveredPointIdx, setHoveredPointIdx] = useState<number | null>(null);
-  const [showInstructions, setShowInstructions] = useState(true);
-
-  const startTimeRef = useRef<number | null>(null);
-  const rafRef = useRef<number | null>(null);
-
-  // Stop timer cleanly if mode switches or component unmounts
-  useEffect(() => {
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isRunning) {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      return;
-    }
-
-    let lastTenths = -1;
-    const tick = () => {
-      if (startTimeRef.current === null) return;
-      const secs = (performance.now() - startTimeRef.current) / 1000;
-      const tenths = Math.floor(secs * 10);
-      if (tenths !== lastTenths) {
-        lastTenths = tenths;
-        setElapsedSeconds(Number((tenths / 10).toFixed(1)));
-      }
-      // Safety auto-cap at 10 minutes
-      if (secs >= 600) {
-        handleStopAndSave();
-        return;
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    };
-
-    rafRef.current = requestAnimationFrame(tick);
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isRunning]);
-
-  const handleStart = () => {
-    setLastSavedId(null);
-    setElapsedSeconds(0);
-    startTimeRef.current = performance.now();
-    setIsRunning(true);
-  };
-
-  const handleStopAndSave = () => {
-    const finalSecs = startTimeRef.current !== null
-      ? Number(((performance.now() - startTimeRef.current) / 1000).toFixed(1))
-      : elapsedSeconds;
-    setIsRunning(false);
-    startTimeRef.current = null;
-    if (finalSecs < 1.0) {
-      setElapsedSeconds(0);
-      return;
-    }
-    setElapsedSeconds(finalSecs);
-    const saved = onSaveRecord(mode, finalSecs);
-    setLastSavedId(saved.id);
-  };
-
-  const handleDiscard = () => {
-    setIsRunning(false);
-    startTimeRef.current = null;
-    setElapsedSeconds(0);
-    setLastSavedId(null);
-  };
-
-  const handleModeSwitch = (nextMode: BreathHoldTestMode) => {
-    if (isRunning) handleDiscard();
-    setMode(nextMode);
-    setElapsedSeconds(0);
-    setLastSavedId(null);
-    setHoveredPointIdx(null);
-  };
+  const [selectedPointIdx, setSelectedPointIdx] = useState<number | null>(null);
 
   const modeRecords = useMemo(
     () => records.filter(r => r.mode === mode).sort((a, b) => b.timestamp - a.timestamp),
@@ -176,14 +92,10 @@ export const BreathHoldLab: React.FC<BreathHoldLabProps> = ({
     return { latest, best, avg, delta };
   }, [modeRecords]);
 
-  const activeScoreForEval = lastSavedId
-    ? elapsedSeconds
-    : statsSummary.latest?.durationSeconds ?? null;
-
   const activeEvaluation = useMemo(() => {
-    if (activeScoreForEval === null) return null;
-    return evaluateBreathHold(mode, activeScoreForEval, lungProfile);
-  }, [mode, activeScoreForEval, lungProfile]);
+    if (!statsSummary.latest) return null;
+    return evaluateBreathHold(mode, statsSummary.latest.durationSeconds, lungProfile);
+  }, [mode, statsSummary.latest, lungProfile]);
 
   const referenceTarget = useMemo(() => {
     const baselineProbe = evaluateBreathHold(mode, 25, lungProfile);
@@ -244,72 +156,74 @@ export const BreathHoldLab: React.FC<BreathHoldLabProps> = ({
     return { W, H, PAD_L, PAD_R, PAD_T, PAD_B, innerW, innerH, yMax, points, linePath, areaPath, zoneTopY, zoneBottomY };
   }, [chronologicalRecords, mode, referenceTarget]);
 
-  const formatTimer = (secs: number) => {
-    const mins = Math.floor(secs / 60);
-    const rem = (secs % 60).toFixed(1).padStart(4, '0');
-    return mins > 0 ? `${mins}:${rem}` : `${secs.toFixed(1)}s`;
+  const handleModeSwitch = (nextMode: BreathHoldTestMode) => {
+    setMode(nextMode);
+    setSelectedPointIdx(null);
   };
 
   return (
     <div className="space-y-4 pt-2">
-      {/* Mode Switcher & Demographic Calibration */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      {/* Header Row: Mode Tabs + New Test Launch Button */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div
           role="tablist"
-          aria-label="Breath hold protocol"
-          className="inline-flex p-1 rounded-xl bg-[var(--surface-subtle)] shadow-[var(--shadow-inset)] border border-[var(--border-hairline)] self-start"
+          aria-label="Breath hold analytics mode"
+          className="inline-flex p-1 rounded-xl bg-[var(--surface-subtle)] shadow-[var(--shadow-inset)] border border-[var(--border-hairline)]"
         >
           <button
             type="button"
             role="tab"
             aria-selected={mode === 'bolt'}
             onClick={() => handleModeSwitch('bolt')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
               mode === 'bolt'
                 ? 'bg-[var(--surface)] text-[var(--ink-primary)] shadow-[var(--shadow-card)]'
                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             }`}
           >
-            BOLT Test (CO₂ Tolerance)
+            BOLT (CO₂)
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={mode === 'max-hold'}
             onClick={() => handleModeSwitch('max-hold')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
               mode === 'max-hold'
                 ? 'bg-[var(--surface)] text-[var(--ink-primary)] shadow-[var(--shadow-card)]'
                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             }`}
           >
-            Max Breath Hold (Endurance)
+            Max Hold
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowInstructions(v => !v)}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-ink)] hover:underline self-start lg:self-auto"
-        >
-          <Info className="w-3.5 h-3.5" />
-          <span>{showInstructions ? 'Hide protocol guide' : 'Show protocol guide'}</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <InfoTriggerButton guideId="breath-hold" onOpen={onOpenFeatureInfo} />
+          <button
+            type="button"
+            onClick={onOpenTestModal}
+            className="min-h-[34px] sm:min-h-[38px] px-3 sm:px-4 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-[var(--shadow-cta)] transition active:scale-95 whitespace-nowrap"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>Take Breath Hold Test</span>
+          </button>
+        </div>
       </div>
 
-      {/* Demographic Norm Calibration Strip */}
-      <div className="p-3.5 rounded-xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-inset)] space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
+      {/* Demographic Reference Profile */}
+      <div className="p-2.5 sm:p-3.5 rounded-xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-inset)] space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
             <UserCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
-            Normative Calibration Profile
+            <span>Normative Reference Profile</span>
           </span>
           <span className="text-[11px] text-[var(--ink-muted)]">
-            Adjusts healthy lung reference ranges for your body
+            Calibrates healthy target bands
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <label className="block space-y-1">
             <span className="text-[11px] font-medium text-[var(--ink-secondary)]">Age Range</span>
             <select
@@ -351,200 +265,58 @@ export const BreathHoldLab: React.FC<BreathHoldLabProps> = ({
         </div>
       </div>
 
-      {/* Protocol Instructions (Collapsible) */}
-      {showInstructions && (
-        <div className="p-3.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-hairline)] space-y-2.5">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h4 className="text-xs font-semibold text-[var(--ink-primary)]">
-                {mode === 'bolt'
-                  ? 'How to Measure Your BOLT Score (Body Oxygen Level Test)'
-                  : 'How to Measure Comfortable Max Breath Hold'}
-              </h4>
-              <p className="text-xs text-[var(--ink-secondary)] mt-0.5 leading-relaxed">
-                {mode === 'bolt'
-                  ? 'Measures CO₂ chemoreceptor tolerance—the strongest functional marker of breathing efficiency.'
-                  : 'Measures voluntary respiratory endurance and diaphragmatic composure under full lung inflation.'}
-              </p>
+      {/* Latest Calibrated Summary Banner */}
+      {activeEvaluation && statsSummary.latest && (
+        <div className="p-4 rounded-xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-semibold text-[var(--accent-ink)]">
+                {activeEvaluation.tierLabel}
+              </span>
+              <span aria-hidden="true" className="text-[var(--ink-muted)]">·</span>
+              <span className="font-mono tabular-nums text-[var(--ink-muted)]">
+                ~{activeEvaluation.percentileEstimate}th percentile
+              </span>
             </div>
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              {activeEvaluation.lungInsight}
+            </p>
           </div>
-
-          <ol className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[var(--ink-secondary)]">
-            {(mode === 'bolt'
-              ? [
-                  '1. Rest upright for 1–2 minutes breathing calmly through your nose.',
-                  '2. Take a normal quiet inhale, then let out a normal relaxed exhale.',
-                  '3. Gently pinch your nose closed and press Start Test.',
-                  '4. Press Stop at the FIRST distinct urge to breathe (swallow or mild diaphragm tug)—never push to struggle.',
-                ]
-              : [
-                  '1. Sit comfortably upright; never perform maximal holds in or near water.',
-                  '2. Take two calm nasal breaths, then inhale deeply and smoothly without straining.',
-                  '3. Press Start Test, soften your jaw and shoulders, and hold comfortably.',
-                  '4. Press Stop cleanly before dizziness or forceful contractions; resume calm nasal breathing.',
-                ]
-            ).map((step, idx) => (
-              <li
-                key={idx}
-                className="p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--border-hairline)] leading-relaxed"
-              >
-                {step}
-              </li>
-            ))}
-          </ol>
-
-          <p className="flex items-center gap-1.5 text-[11px] text-[var(--contrast)]">
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            <span>
-              Wellness & conditioning benchmark only—not a medical spirometry diagnosis. Stop immediately if lightheaded.
-            </span>
-          </p>
+          <button
+            type="button"
+            onClick={() => onStartRecommendedTechnique(activeEvaluation.recommendedTechniqueId)}
+            className="min-h-[38px] px-3.5 py-2 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--surface-active)] border border-[var(--border-strong)] text-[var(--accent-ink)] text-xs font-semibold inline-flex items-center gap-1.5 transition shrink-0 whitespace-nowrap"
+          >
+            <Wind className="w-3.5 h-3.5" />
+            <span>Train with {activeEvaluation.recommendedTechniqueLabel}</span>
+          </button>
         </div>
       )}
 
-      {/* Stopwatch + Live Evaluation Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        {/* Timer Card */}
-        <div className="lg:col-span-5 p-5 rounded-2xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] flex flex-col items-center justify-center text-center space-y-4">
-          <div className="text-xs font-medium text-[var(--ink-secondary)]">
-            {isRunning
-              ? mode === 'bolt'
-                ? 'Hold until first calm urge to breathe'
-                : 'Relax shoulders & stay calm'
-              : lastSavedId
-                ? 'Trial Saved to Lung Tracker'
-                : mode === 'bolt'
-                  ? 'Ready after normal exhale'
-                  : 'Ready after comfortable inhale'}
-          </div>
-
-          <div
-            className={`text-4xl sm:text-5xl font-bold font-mono tabular-nums tracking-tight transition-colors ${
-              isRunning ? 'text-[var(--accent)]' : 'text-[var(--ink-primary)]'
-            }`}
-          >
-            {formatTimer(elapsedSeconds)}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
-            {!isRunning ? (
-              <button
-                type="button"
-                onClick={handleStart}
-                className="h-11 px-5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-[var(--shadow-cta)] transition-all active:scale-95"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                <span>{elapsedSeconds > 0 ? 'Run New Test' : 'Start Test'}</span>
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={handleStopAndSave}
-                  className="h-11 px-5 rounded-xl bg-[var(--contrast)] hover:opacity-90 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-[var(--shadow-card)] transition-all active:scale-95"
-                >
-                  <Square className="w-4 h-4 fill-current" />
-                  <span>Stop & Save</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDiscard}
-                  className="h-11 px-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] text-xs font-medium inline-flex items-center gap-1.5 transition"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Cancel</span>
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Lung Condition Evaluation Card */}
-        <div className="lg:col-span-7 p-4 sm:p-5 rounded-2xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] flex flex-col justify-between space-y-3">
-          {activeEvaluation && activeScoreForEval !== null ? (
-            <>
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-2">
-                    <HeartPulse className="w-4 h-4 text-[var(--accent)]" />
-                    <span className="text-xs font-medium text-[var(--ink-secondary)]">
-                      Calibrated Lung & CO₂ Assessment
-                    </span>
-                  </div>
-                  <span className="text-xs font-mono tabular-nums font-semibold text-[var(--accent-ink)]">
-                    ~{activeEvaluation.percentileEstimate}th percentile for profile
-                  </span>
-                </div>
-
-                <div className="flex items-baseline gap-3">
-                  <h4 className="text-lg sm:text-xl font-bold font-serif-display text-[var(--ink-primary)]">
-                    {activeEvaluation.tierLabel}
-                  </h4>
-                  <span className="text-sm font-mono tabular-nums font-semibold text-[var(--accent)]">
-                    {activeScoreForEval.toFixed(1)}s
-                  </span>
-                </div>
-
-                <p className="text-xs sm:text-sm text-[var(--ink-primary)] leading-relaxed">
-                  {activeEvaluation.summary}
-                </p>
-                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                  {activeEvaluation.lungInsight}
-                </p>
-              </div>
-
-              <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-[var(--ink-muted)] font-mono tabular-nums">
-                  Healthy target zone: {activeEvaluation.targetZoneMin}s – {activeEvaluation.targetZoneMax}s
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onStartRecommendedTechnique(activeEvaluation.recommendedTechniqueId)}
-                  className="px-3.5 py-2 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--surface-active)] border border-[var(--border-strong)] text-[var(--accent-ink)] text-xs font-semibold inline-flex items-center gap-1.5 transition"
-                >
-                  <Wind className="w-3.5 h-3.5" />
-                  <span>Train with {activeEvaluation.recommendedTechniqueLabel}</span>
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="h-full flex flex-col items-center justify-center text-center py-6 space-y-2">
-              <Activity className="w-6 h-6 text-[var(--accent)] opacity-80" />
-              <p className="text-sm font-semibold text-[var(--ink-primary)]">
-                Complete a {mode === 'bolt' ? 'BOLT' : 'Max Hold'} baseline test
-              </p>
-              <p className="text-xs text-[var(--ink-secondary)] max-w-md">
-                Your result is evaluated against age, biological profile, and fitness norms to help gauge your respiratory resilience and optimal training protocol.
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* KPI Strip + SVG Trend Chart */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div className="p-3 rounded-xl bg-[var(--surface-subtle)] shadow-[var(--shadow-inset)]">
+      {/* 4 KPI Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-[var(--surface-subtle)] shadow-[var(--shadow-inset)]">
           <div className="text-[11px] text-[var(--ink-secondary)]">Latest Score</div>
-          <div className="text-lg font-bold font-mono tabular-nums text-[var(--ink-primary)]">
+          <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-[var(--ink-primary)]">
             {statsSummary.latest ? `${statsSummary.latest.durationSeconds.toFixed(1)}s` : '—'}
           </div>
         </div>
-        <div className="p-3 rounded-xl bg-[var(--surface-subtle)] shadow-[var(--shadow-inset)]">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-[var(--surface-subtle)] shadow-[var(--shadow-inset)]">
           <div className="text-[11px] text-[var(--ink-secondary)]">Personal Best</div>
-          <div className="text-lg font-bold font-mono tabular-nums text-[var(--accent-ink)]">
+          <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-[var(--accent-ink)]">
             {statsSummary.best > 0 ? `${statsSummary.best.toFixed(1)}s` : '—'}
           </div>
         </div>
-        <div className="p-3 rounded-xl bg-[var(--surface-subtle)] shadow-[var(--shadow-inset)]">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-[var(--surface-subtle)] shadow-[var(--shadow-inset)]">
           <div className="text-[11px] text-[var(--ink-secondary)]">Mean Hold</div>
-          <div className="text-lg font-bold font-mono tabular-nums text-[var(--ink-primary)]">
+          <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-[var(--ink-primary)]">
             {statsSummary.avg > 0 ? `${statsSummary.avg.toFixed(1)}s` : '—'}
           </div>
         </div>
-        <div className="p-3 rounded-xl bg-[var(--surface-subtle)] shadow-[var(--shadow-inset)]">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-[var(--surface-subtle)] shadow-[var(--shadow-inset)]">
           <div className="text-[11px] text-[var(--ink-secondary)]">Last Change</div>
           <div
-            className={`text-lg font-bold font-mono tabular-nums ${
+            className={`text-base sm:text-lg font-bold font-mono tabular-nums ${
               statsSummary.delta > 0
                 ? 'text-[var(--accent)]'
                 : statsSummary.delta < 0
@@ -559,8 +331,8 @@ export const BreathHoldLab: React.FC<BreathHoldLabProps> = ({
         </div>
       </div>
 
-      {/* SVG Progress Graph */}
-      <div className="p-3.5 sm:p-4 rounded-xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] space-y-2">
+      {/* Interactive Touch- & Keyboard-Accessible SVG Trend Chart */}
+      <div className="p-3 sm:p-4 rounded-xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
             <TrendingUp className="w-3.5 h-3.5 text-[var(--accent)]" />
@@ -569,13 +341,22 @@ export const BreathHoldLab: React.FC<BreathHoldLabProps> = ({
             </span>
           </div>
           <span className="text-[11px] font-mono tabular-nums text-[var(--accent-ink)]">
-            Shaded band = Target Zone ({referenceTarget.min}–{referenceTarget.max}s)
+            Target Zone ({referenceTarget.min}–{referenceTarget.max}s)
           </span>
         </div>
 
         {chronologicalRecords.length === 0 ? (
-          <div className="h-32 flex items-center justify-center text-xs text-[var(--ink-muted)]">
-            Record at least 1 test above to plot your respiratory progress graph.
+          <div className="h-32 flex flex-col items-center justify-center gap-2 text-center">
+            <p className="text-xs text-[var(--ink-muted)]">
+              No {mode === 'bolt' ? 'BOLT' : 'Max Hold'} trials saved yet.
+            </p>
+            <button
+              type="button"
+              onClick={onOpenTestModal}
+              className="px-3.5 py-1.5 rounded-xl bg-[var(--surface-active)] border border-[var(--border-strong)] text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--surface-hover)] transition"
+            >
+              Run Your First Test
+            </button>
           </div>
         ) : (
           <div className="relative">
@@ -643,9 +424,9 @@ export const BreathHoldLab: React.FC<BreathHoldLabProps> = ({
                 />
               )}
 
-              {/* Data Points */}
+              {/* Accessible Data Points (14px transparent tap/focus target + visible dot) */}
               {chartData.points.map((pt, idx) => {
-                const isActive = hoveredPointIdx === idx;
+                const isActive = selectedPointIdx === idx;
                 return (
                   <g key={pt.rec.id}>
                     <circle
@@ -655,9 +436,28 @@ export const BreathHoldLab: React.FC<BreathHoldLabProps> = ({
                       fill="var(--surface)"
                       stroke="var(--accent)"
                       strokeWidth="2.5"
-                      className="cursor-pointer transition-all"
-                      onMouseEnter={() => setHoveredPointIdx(idx)}
-                      onMouseLeave={() => setHoveredPointIdx(null)}
+                      className="pointer-events-none transition-all"
+                    />
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={14}
+                      fill="transparent"
+                      tabIndex={0}
+                      role="button"
+                      aria-label={`${pt.rec.date}: ${pt.rec.durationSeconds.toFixed(1)} seconds, ${pt.rec.ratingLabel}`}
+                      className="cursor-pointer focus:outline-none"
+                      onClick={() => setSelectedPointIdx(prev => (prev === idx ? null : idx))}
+                      onMouseEnter={() => setSelectedPointIdx(idx)}
+                      onMouseLeave={() => setSelectedPointIdx(null)}
+                      onFocus={() => setSelectedPointIdx(idx)}
+                      onBlur={() => setSelectedPointIdx(null)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedPointIdx(idx);
+                        }
+                      }}
                     />
                     <text
                       x={pt.x}
@@ -665,7 +465,7 @@ export const BreathHoldLab: React.FC<BreathHoldLabProps> = ({
                       textAnchor="middle"
                       fontSize="9.5"
                       fill="var(--ink-muted)"
-                      className="font-mono"
+                      className="font-mono pointer-events-none"
                     >
                       {chronologicalRecords.length <= 10 || idx === 0 || idx === chronologicalRecords.length - 1 || idx % 3 === 0
                         ? pt.rec.date.slice(5)
@@ -676,12 +476,12 @@ export const BreathHoldLab: React.FC<BreathHoldLabProps> = ({
               })}
             </svg>
 
-            {hoveredPointIdx !== null && chartData.points[hoveredPointIdx] && (
+            {selectedPointIdx !== null && chartData.points[selectedPointIdx] && (
               <div className="mt-1 text-center text-xs font-mono tabular-nums text-[var(--accent-ink)]">
-                {chartData.points[hoveredPointIdx].rec.date}:{' '}
-                <strong>{chartData.points[hoveredPointIdx].rec.durationSeconds.toFixed(1)}s</strong>
+                {chartData.points[selectedPointIdx].rec.date}:{' '}
+                <strong>{chartData.points[selectedPointIdx].rec.durationSeconds.toFixed(1)}s</strong>
                 {' · '}
-                {chartData.points[hoveredPointIdx].rec.ratingLabel}
+                {chartData.points[selectedPointIdx].rec.ratingLabel}
               </div>
             )}
           </div>
@@ -690,7 +490,6 @@ export const BreathHoldLab: React.FC<BreathHoldLabProps> = ({
 
       {/* Normative Reference Table + History Log */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-        {/* Calibrated Reference Bands */}
         <div className="p-3.5 rounded-xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] space-y-2.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
             <Award className="w-3.5 h-3.5 text-[var(--accent)]" />
@@ -762,7 +561,7 @@ export const BreathHoldLab: React.FC<BreathHoldLabProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-sm font-mono tabular-nums font-bold text-[var(--accent-ink)]">
                         {rec.durationSeconds.toFixed(1)}s
                       </span>
@@ -770,7 +569,7 @@ export const BreathHoldLab: React.FC<BreathHoldLabProps> = ({
                         type="button"
                         onClick={() => onDeleteRecord(rec.id)}
                         aria-label={`Delete breath hold test from ${rec.date}`}
-                        className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:text-red-500 hover:bg-red-500/10 transition-colors"
+                        className="w-9 h-9 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

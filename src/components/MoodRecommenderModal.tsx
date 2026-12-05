@@ -2,7 +2,6 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
-  Clock,
   Compass,
   Info,
   Play,
@@ -18,6 +17,7 @@ import {
   Technique,
 } from '../types/breathwork';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { recommendTechniques } from '../utils/moodRecommender';
 
 interface MoodRecommenderModalProps {
@@ -49,8 +49,6 @@ const TARGET_MOODS: { id: TargetMoodState; label: string }[] = [
   { id: 'energized', label: 'Clean Energy' },
 ];
 
-const TIME_OPTIONS = [2, 5, 10, 15];
-
 const CONDITIONS: { id: PracticeCondition; label: string }[] = [
   { id: 'full-stomach', label: 'Ate within 90 min (Full stomach)' },
   { id: 'nasal-congestion', label: 'Stuffy / Blocked nose' },
@@ -61,8 +59,8 @@ const CONDITIONS: { id: PracticeCondition; label: string }[] = [
 
 /**
  * Interactive Mood-to-Protocol Recommender Modal.
- * Collects current state, desired outcome, time budget, and physical conditions
- * to rank safe, personalized breathwork routines with tailored cycle counts.
+ * Collects current state, desired outcome, and physical conditions
+ * to rank safe, personalized breathwork routines with recommended cycle counts.
  */
 export const MoodRecommenderModal: React.FC<MoodRecommenderModalProps> = ({
   isOpen,
@@ -72,11 +70,11 @@ export const MoodRecommenderModal: React.FC<MoodRecommenderModalProps> = ({
   onOpenInfoModal,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
+  const { shouldRender, isClosing } = useAnimatedPresence(isOpen, 190);
   useFocusTrap(isOpen, modalRef, onClose);
 
   const [currentMood, setCurrentMood] = useState<CurrentMoodState>('anxious');
   const [targetMood, setTargetMood] = useState<TargetMoodState>('calm');
-  const [availableMinutes, setAvailableMinutes] = useState<number>(5);
   const [conditions, setConditions] = useState<PracticeCondition[]>([]);
 
   const toggleCondition = (cond: PracticeCondition) => {
@@ -90,17 +88,18 @@ export const MoodRecommenderModal: React.FC<MoodRecommenderModalProps> = ({
       recommendTechniques(techniques, {
         currentMood,
         targetMood,
-        availableMinutes,
         conditions,
       }),
-    [techniques, currentMood, targetMood, availableMinutes, conditions]
+    [techniques, currentMood, targetMood, conditions]
   );
 
-  if (!isOpen) return null;
+  if (!shouldRender) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-md p-0 sm:p-4"
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-md p-0 sm:p-4 ${
+        isClosing ? 'animate-backdrop-out pointer-events-none' : 'animate-backdrop-in'
+      }`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -109,21 +108,23 @@ export const MoodRecommenderModal: React.FC<MoodRecommenderModalProps> = ({
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="w-full sm:max-w-2xl md:max-w-3xl max-h-[92dvh] sm:max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] p-5 sm:p-7 flex flex-col gap-5 animate-sheet-in focus:outline-none"
+        className={`w-full sm:max-w-2xl md:max-w-3xl max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-2xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] p-4 sm:p-7 flex flex-col gap-3.5 sm:gap-5 focus:outline-none ${
+          isClosing ? 'animate-sheet-out' : 'animate-sheet-in'
+        }`}
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 pb-4 border-b border-[var(--border-hairline)]">
+        <div className="flex items-start justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-[var(--border-hairline)]">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-ink)] mb-1">
-              <Compass className="w-4 h-4 text-[var(--accent)]" />
+            <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-[var(--accent-ink)] mb-0.5 sm:mb-1">
+              <Compass className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--accent)]" />
               <span>Protocol Recommender</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-serif-display font-bold text-[var(--ink-primary)]">
+            <h2 className="text-lg sm:text-2xl font-serif-display font-bold text-[var(--ink-primary)]">
               Match a Breath to How You Feel
             </h2>
-            <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-1">
-              Tell us your starting state, target state, time window, and conditions for safe, tailored picks.
+            <p className="text-[11.5px] sm:text-sm text-[var(--ink-secondary)] mt-0.5 sm:mt-1">
+              Tell us your starting state, target state, and any current conditions for safe, tailored picks.
             </p>
           </div>
 
@@ -131,18 +132,18 @@ export const MoodRecommenderModal: React.FC<MoodRecommenderModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close mood recommender"
-            className="w-10 h-10 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center justify-center transition shrink-0"
+            className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center justify-center transition shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
         </div>
 
         {/* Step 1: Current Mood */}
-        <div className="space-y-2">
-          <div className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+        <div className="space-y-1.5 sm:space-y-2">
+          <div className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
             1. How do you feel right now?
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 sm:gap-2">
             {CURRENT_MOODS.map(m => {
               const active = currentMood === m.id;
               return (
@@ -150,79 +151,51 @@ export const MoodRecommenderModal: React.FC<MoodRecommenderModalProps> = ({
                   key={m.id}
                   type="button"
                   onClick={() => setCurrentMood(m.id)}
-                  className={`p-2.5 rounded-xl border text-left transition-all ${
+                  className={`p-2 sm:p-2.5 rounded-xl border text-left transition-all ${
                     active
                       ? 'bg-[var(--surface-active)] border-[var(--border-strong)] shadow-[var(--shadow-card)]'
                       : 'bg-[var(--canvas-elevated)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
                   }`}
                 >
-                  <div className="text-xs font-semibold text-[var(--ink-primary)]">{m.label}</div>
-                  <div className="text-[11px] text-[var(--ink-muted)] mt-0.5 line-clamp-1">{m.hint}</div>
+                  <div className="text-[11.5px] sm:text-xs font-semibold text-[var(--ink-primary)]">{m.label}</div>
+                  <div className="text-[10.5px] sm:text-[11px] text-[var(--ink-muted)] mt-0.5 line-clamp-1">{m.hint}</div>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Step 2: Desired Mood & Time Window */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-          <div className="md:col-span-7 space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
-              2. Where do you want to arrive?
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {TARGET_MOODS.map(t => {
-                const active = targetMood === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setTargetMood(t.id)}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
-                      active
-                        ? 'bg-[var(--accent)] border-transparent text-white shadow-[var(--shadow-card)]'
-                        : 'bg-[var(--surface-subtle)] border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                );
-              })}
-            </div>
+        {/* Step 2: Desired Mood */}
+        <div className="space-y-1.5 sm:space-y-2">
+          <div className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+            2. Where do you want to arrive?
           </div>
-
-          <div className="md:col-span-5 space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)] flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-[var(--accent)]" />
-              <span>3. Available Time</span>
-            </div>
-            <div className="grid grid-cols-4 gap-1.5">
-              {TIME_OPTIONS.map(mins => {
-                const active = availableMinutes === mins;
-                return (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() => setAvailableMinutes(mins)}
-                    className={`min-h-[36px] rounded-xl text-xs font-mono tabular-nums font-semibold border transition-all ${
-                      active
-                        ? 'bg-[var(--surface-active)] border-[var(--border-strong)] text-[var(--accent-ink)]'
-                        : 'bg-[var(--surface-subtle)] border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    {mins}m
-                  </button>
-                );
-              })}
-            </div>
+          <div className="flex flex-wrap gap-1.5">
+            {TARGET_MOODS.map(t => {
+              const active = targetMood === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTargetMood(t.id)}
+                  className={`min-h-[32px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border transition-all ${
+                    active
+                      ? 'bg-[var(--accent)] border-transparent text-white shadow-[var(--shadow-card)]'
+                      : 'bg-[var(--surface-subtle)] border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Step 4: Physiological Conditions / Precautions */}
+        {/* Step 3: Physiological Conditions / Precautions */}
         <div className="space-y-2">
           <div className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)] flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-[var(--teal)]" />
-            <span>4. Any current conditions? (Optional safety filter)</span>
+            <span>3. Any current conditions? (Optional safety filter)</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {CONDITIONS.map(c => {
@@ -273,14 +246,14 @@ export const MoodRecommenderModal: React.FC<MoodRecommenderModalProps> = ({
               </button>
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2 sm:space-y-2.5">
               {recommendations.map((match, idx) => {
                 const { technique } = match;
                 const ratio = technique.steps.map(s => s.duration).join('·');
                 return (
                   <div
                     key={technique.id}
-                    className={`p-4 rounded-2xl border transition-all shadow-[var(--shadow-card)] ${
+                    className={`p-3 sm:p-4 rounded-xl sm:rounded-2xl border transition-all shadow-[var(--shadow-card)] ${
                       idx === 0
                         ? 'bg-[var(--surface-active)] border-[var(--border-strong)]'
                         : 'bg-[var(--canvas-elevated)] border-[var(--border-hairline)]'

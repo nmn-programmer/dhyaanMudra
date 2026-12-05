@@ -4,6 +4,7 @@ import {
   Brain, Clock, Repeat, Play, Plus, Trash2, History, BookmarkCheck, ListChecks, ShieldOff, Utensils
 } from 'lucide-react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnimatedPresence, useRetainedValue } from '../hooks/useAnimatedPresence';
 import { Technique } from '../types/breathwork';
 import {
   loadCyclePreferences,
@@ -44,11 +45,14 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
   }, [technique]);
 
   const modalRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(Boolean(technique), modalRef, onClose);
+  const isOpen = Boolean(technique);
+  const { shouldRender, isClosing } = useAnimatedPresence(isOpen, 190);
+  const activeTechnique = useRetainedValue(technique);
+  useFocusTrap(isOpen, modalRef, onClose);
 
-  if (!technique) return null;
+  if (!shouldRender || !activeTechnique) return null;
 
-  const totalCycleSeconds = technique.steps.reduce((acc, s) => acc + s.duration, 0);
+  const totalCycleSeconds = activeTechnique.steps.reduce((acc, s) => acc + s.duration, 0);
 
   const formatTotalTime = (cycles: number) => {
     if (cycles === 0) return 'Continuous (Open Flow)';
@@ -61,7 +65,7 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
 
   const handleSelectCycles = (cycles: number) => {
     setSelectedCycles(cycles);
-    const updated = saveTechniqueCyclePreference(technique.id, cycles);
+    const updated = saveTechniqueCyclePreference(activeTechnique.id, cycles);
     setCyclePrefs(updated);
   };
 
@@ -71,7 +75,7 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
       const updated = addCustomCyclePreset(newPresetValue);
       setCyclePrefs(updated);
       setSelectedCycles(newPresetValue);
-      saveTechniqueCyclePreference(technique.id, newPresetValue);
+      saveTechniqueCyclePreference(activeTechnique.id, newPresetValue);
       setIsAddingPreset(false);
     }
   };
@@ -123,41 +127,45 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-md p-0 sm:p-4"
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-md p-0 sm:p-4 ${
+        isClosing ? 'animate-backdrop-out pointer-events-none' : 'animate-backdrop-in'
+      }`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={`${technique.name} details and cycle settings`}
+      aria-label={`${activeTechnique.name} details and cycle settings`}
     >
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="w-full sm:max-w-2xl md:max-w-3xl max-h-[92dvh] sm:max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] p-5 sm:p-7 relative flex flex-col animate-sheet-in focus:outline-none"
+        className={`w-full sm:max-w-2xl md:max-w-3xl max-h-[90dvh] sm:max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-2xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] p-3.5 sm:p-7 relative flex flex-col focus:outline-none ${
+          isClosing ? 'animate-sheet-out' : 'animate-sheet-in'
+        }`}
         onClick={e => e.stopPropagation()}
       >
         {/* Header bar */}
-        <div className="flex items-start justify-between gap-4 mb-5 pb-4 border-b border-[var(--border-hairline)]">
+        <div className="flex items-start justify-between gap-3 sm:gap-4 mb-3.5 sm:mb-5 pb-3 sm:pb-4 border-b border-[var(--border-hairline)]">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-[var(--accent-ink)] mb-1.5">
-              <span className="capitalize font-semibold">{technique.category}</span>
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-mono tabular-nums text-[var(--accent-ink)] mb-1">
+              <span className="capitalize font-semibold">{activeTechnique.category}</span>
               <span aria-hidden="true">·</span>
               <span className="text-[var(--ink-secondary)]">{totalCycleSeconds}s Complete Cycle</span>
               <span aria-hidden="true">·</span>
-              <span className="capitalize text-[var(--ink-secondary)]">{technique.target.replace('-', ' ')}</span>
+              <span className="capitalize text-[var(--ink-secondary)]">{activeTechnique.target.replace('-', ' ')}</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-serif-display font-bold text-[var(--ink-primary)] tracking-tight">
-              {technique.name}
+            <h2 className="text-xl sm:text-3xl font-serif-display font-bold text-[var(--ink-primary)] tracking-tight">
+              {activeTechnique.name}
             </h2>
-            <p className="text-sm sm:text-base text-[var(--ink-secondary)] mt-1 leading-relaxed">
-              {technique.subtitle}
+            <p className="text-xs sm:text-base text-[var(--ink-secondary)] mt-0.5 sm:mt-1 leading-relaxed">
+              {activeTechnique.subtitle}
             </p>
 
-            {technique.outcomes && technique.outcomes.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 mt-3">
-                {technique.outcomes.map(out => (
+            {activeTechnique.outcomes && activeTechnique.outcomes.length > 0 && (
+              <div className="flex flex-wrap gap-1 sm:gap-1.5 mt-2 sm:mt-3">
+                {activeTechnique.outcomes.map(out => (
                   <span
                     key={out}
-                    className="text-[11px] font-semibold tracking-wide uppercase px-2.5 py-1 rounded-lg bg-[var(--surface-active)] border border-[var(--border-hairline)] text-[var(--accent-ink)]"
+                    className="text-[10px] sm:text-[11px] font-semibold tracking-wide uppercase px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg bg-[var(--surface-active)] border border-[var(--border-hairline)] text-[var(--accent-ink)]"
                   >
                     {out}
                   </span>
@@ -170,24 +178,24 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close routine details"
-            className="w-10 h-10 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] flex items-center justify-center transition shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] flex items-center justify-center transition shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
         </div>
 
         {/* Who Should Avoid & Clinical Safety Advisory */}
-        {((technique.whoShouldAvoid && technique.whoShouldAvoid.length > 0) ||
-          (technique.contraindications && technique.contraindications.length > 0)) && (
-          <div className="mb-5 rounded-2xl bg-[var(--contrast-soft)] border border-[var(--contrast)]/35 shadow-[var(--shadow-card)] p-4 text-sm text-[var(--ink-primary)] flex items-start gap-3">
+        {((activeTechnique.whoShouldAvoid && activeTechnique.whoShouldAvoid.length > 0) ||
+          (activeTechnique.contraindications && activeTechnique.contraindications.length > 0)) && (
+          <div className="mb-3.5 sm:mb-5 rounded-xl sm:rounded-2xl bg-[var(--contrast-soft)] border border-[var(--contrast)]/35 shadow-[var(--shadow-card)] p-3 sm:p-4 text-xs sm:text-sm text-[var(--ink-primary)] flex items-start gap-2.5 sm:gap-3">
             <AlertTriangle className="w-5 h-5 text-[var(--contrast)] shrink-0 mt-0.5" />
             <div className="space-y-1.5 flex-1">
               <strong className="font-semibold block text-[var(--contrast)] text-sm sm:text-base">
                 When &amp; Who Should NOT Do This
               </strong>
-              {technique.whoShouldAvoid && technique.whoShouldAvoid.length > 0 && (
+              {activeTechnique.whoShouldAvoid && activeTechnique.whoShouldAvoid.length > 0 && (
                 <ul className="space-y-1 text-xs sm:text-sm text-[var(--ink-primary)]">
-                  {technique.whoShouldAvoid.map((item, idx) => (
+                  {activeTechnique.whoShouldAvoid.map((item, idx) => (
                     <li key={idx} className="flex items-start gap-2">
                       <ShieldOff className="w-3.5 h-3.5 text-[var(--contrast)] shrink-0 mt-1" />
                       <span className="leading-relaxed">{item}</span>
@@ -195,9 +203,9 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
                   ))}
                 </ul>
               )}
-              {technique.contraindications && technique.contraindications.length > 0 && (
+              {activeTechnique.contraindications && activeTechnique.contraindications.length > 0 && (
                 <div className="space-y-1 pt-0.5">
-                  {technique.contraindications.map((contra, idx) => (
+                  {activeTechnique.contraindications.map((contra, idx) => (
                     <p key={idx} className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
                       {contra}
                     </p>
@@ -209,34 +217,34 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
         )}
 
         {/* Biological Mechanism */}
-        <div className="mb-5 bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] rounded-2xl p-4 sm:p-5">
-          <div className="flex items-center gap-2 mb-2.5 text-[var(--accent-ink)]">
-            <Brain className="w-5 h-5 text-[var(--accent)]" />
+        <div className="mb-3.5 sm:mb-5 bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] rounded-xl sm:rounded-2xl p-3 sm:p-5">
+          <div className="flex items-center gap-2 mb-2 text-[var(--accent-ink)]">
+            <Brain className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--accent)]" />
             <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
               What It Does · Biological Mechanism
             </h3>
           </div>
-          <div className="text-sm sm:text-base text-[var(--ink-primary)] leading-relaxed p-3.5 sm:p-4 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-inset)]">
-            {technique.science}
+          <div className="text-xs sm:text-base text-[var(--ink-primary)] leading-relaxed p-2.5 sm:p-4 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-inset)]">
+            {activeTechnique.science}
           </div>
         </div>
 
         {/* How to Perform (Step-by-step execution) */}
-        {technique.howToSteps && technique.howToSteps.length > 0 && (
-          <div className="mb-5 bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] rounded-2xl p-4 sm:p-5">
-            <div className="flex items-center gap-2 mb-3 text-[var(--accent-ink)]">
-              <ListChecks className="w-5 h-5 text-[var(--accent)]" />
+        {activeTechnique.howToSteps && activeTechnique.howToSteps.length > 0 && (
+          <div className="mb-3.5 sm:mb-5 bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] rounded-xl sm:rounded-2xl p-3 sm:p-5">
+            <div className="flex items-center gap-2 mb-2.5 sm:mb-3 text-[var(--accent-ink)]">
+              <ListChecks className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--accent)]" />
               <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
                 How to Perform Properly
               </h3>
             </div>
-            <ol className="space-y-2">
-              {technique.howToSteps.map((stepText, idx) => (
+            <ol className="space-y-1.5 sm:space-y-2">
+              {activeTechnique.howToSteps.map((stepText, idx) => (
                 <li
                   key={idx}
-                  className="flex items-start gap-3 p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)]"
+                  className="flex items-start gap-2.5 sm:gap-3 p-2.5 sm:p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)]"
                 >
-                  <span className="w-6 h-6 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-ink)] font-mono tabular-nums text-xs font-bold flex items-center justify-center shrink-0">
+                  <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-ink)] font-mono tabular-nums text-[11px] sm:text-xs font-bold flex items-center justify-center shrink-0">
                     {idx + 1}
                   </span>
                   <span className="text-xs sm:text-sm text-[var(--ink-primary)] leading-relaxed">
@@ -249,19 +257,19 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
         )}
 
         {/* Proportional Phase Architecture */}
-        <div className="mb-5 bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] rounded-2xl p-4 sm:p-5">
+        <div className="mb-3.5 sm:mb-5 bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] rounded-xl sm:rounded-2xl p-3 sm:p-5">
           <div className="flex items-center justify-between gap-2 mb-3">
             <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-[var(--ink-secondary)] flex items-center gap-2">
               <HeartPulse className="w-4 h-4 text-[var(--accent)]" />
               <span>Phase Architecture</span>
             </h3>
             <span className="text-xs font-mono tabular-nums text-[var(--accent-ink)] font-semibold">
-              {technique.steps.length} Steps · {totalCycleSeconds}s Cycle
+              {activeTechnique.steps.length} Steps · {totalCycleSeconds}s Cycle
             </span>
           </div>
 
           <div className="w-full h-3 rounded-full bg-[var(--surface-subtle)] overflow-hidden flex mb-3.5 border border-[var(--border-hairline)]">
-            {technique.steps.map((step, idx) => {
+            {activeTechnique.steps.map((step, idx) => {
               const widthPct = Math.max(8, (step.duration / totalCycleSeconds) * 100);
               const style = getPhaseStyle(step.type);
               return (
@@ -276,7 +284,7 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-            {technique.steps.map((step, idx) => {
+            {activeTechnique.steps.map((step, idx) => {
               const style = getPhaseStyle(step.type);
               return (
                 <div
@@ -304,27 +312,27 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
         </div>
 
         {/* Benefits, Timing & Stomach Guidance */}
-        <div className="mb-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div className="bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] rounded-2xl p-4">
+        <div className="mb-3.5 sm:mb-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5">
+          <div className="bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] rounded-xl sm:rounded-2xl p-3 sm:p-4">
             <h4 className="text-sm font-semibold text-[var(--accent-ink)] mb-2.5 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[var(--accent)]" />
               <span>Primary Benefits</span>
             </h4>
             <ul className="space-y-1.5 text-xs sm:text-sm text-[var(--ink-secondary)]">
-              {technique.pros.map((p, i) => (
+              {activeTechnique.pros.map((p, i) => (
                 <li key={i} className="flex items-start gap-2">
                   <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] mt-1.5 shrink-0" />
                   <span className="leading-relaxed">{p}</span>
                 </li>
               ))}
             </ul>
-            {technique.expectedSensations && (
+            {activeTechnique.expectedSensations && (
               <div className="mt-3 pt-3 border-t border-[var(--border-hairline)]">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)] block mb-1">
                   Normal Sensations
                 </span>
                 <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                  {technique.expectedSensations}
+                  {activeTechnique.expectedSensations}
                 </p>
               </div>
             )}
@@ -336,20 +344,20 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
               <span>When to Do &amp; Stomach State</span>
             </h4>
 
-            {technique.timingGuidance ? (
+            {activeTechnique.timingGuidance ? (
               <div className="space-y-2 text-xs sm:text-sm">
                 <div className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)]">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
                     Best Time of Day
                   </div>
                   <div className="text-[var(--ink-primary)] font-medium mt-0.5">
-                    {technique.timingGuidance.bestTime}
+                    {activeTechnique.timingGuidance.bestTime}
                   </div>
                 </div>
 
                 <div
                   className={`p-2.5 rounded-xl border ${
-                    technique.timingGuidance.stomachState === 'empty-stomach'
+                    activeTechnique.timingGuidance.stomachState === 'empty-stomach'
                       ? 'bg-[var(--contrast-soft)] border-[var(--contrast)]/35'
                       : 'bg-[var(--surface)] border-[var(--border-hairline)]'
                   }`}
@@ -359,24 +367,24 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
                     <span>Stomach Requirement</span>
                   </div>
                   <div className="text-[var(--ink-primary)] font-semibold mt-0.5">
-                    {technique.timingGuidance.stomachLabel}
+                    {activeTechnique.timingGuidance.stomachLabel}
                   </div>
                 </div>
 
                 <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                  {technique.timingGuidance.note}
+                  {activeTechnique.timingGuidance.note}
                 </p>
               </div>
             ) : (
               <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-                {technique.description}
+                {activeTechnique.description}
               </p>
             )}
 
-            {technique.recommendedMinutes && (
+            {activeTechnique.recommendedMinutes && (
               <div className="text-xs font-mono tabular-nums text-[var(--accent-ink)] flex items-center gap-1.5 pt-1">
                 <Clock className="w-3.5 h-3.5" />
-                <span>Recommended: {technique.recommendedMinutes} minutes daily</span>
+                <span>Recommended: {activeTechnique.recommendedMinutes} minutes daily</span>
               </div>
             )}
           </div>
@@ -388,7 +396,7 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)] flex items-center gap-2">
               <Repeat className="w-4 h-4 text-[var(--accent)]" />
               <span>Session Target</span>
-              {cyclePrefs.techniqueCyclePreferences[technique.id] !== undefined && (
+              {cyclePrefs.techniqueCyclePreferences[activeTechnique.id] !== undefined && (
                 <span className="text-[11px] font-mono px-2 py-0.5 rounded-lg bg-[var(--surface-active)] border border-[var(--border-hairline)] text-[var(--accent-ink)] flex items-center gap-1">
                   <BookmarkCheck className="w-3 h-3" />
                   <span>Remembered</span>
@@ -502,13 +510,13 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
           <button
             type="button"
             onClick={() => {
-              onSelectAndStart(technique, selectedCycles);
+              onSelectAndStart(activeTechnique, selectedCycles);
               onClose();
             }}
-            className="w-full min-h-[48px] py-3 rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-sm sm:text-base flex items-center justify-center gap-2 shadow-[var(--shadow-cta)] active:scale-[0.98] transition mt-1"
+            className="w-full min-h-[40px] sm:min-h-[48px] py-2.5 sm:py-3 rounded-xl sm:rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-xs sm:text-base flex items-center justify-center gap-2 shadow-[var(--shadow-cta)] active:scale-[0.98] transition mt-1"
           >
             <Play className="w-4 h-4 fill-current" />
-            <span>Begin {technique.name} ({selectedCycles > 0 ? `${selectedCycles} Cycles` : 'Open Flow'})</span>
+            <span>Begin {activeTechnique.name} ({selectedCycles > 0 ? `${selectedCycles} Cycles` : 'Open Flow'})</span>
           </button>
         </div>
       </div>

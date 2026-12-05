@@ -2,19 +2,25 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   calculateTodayGoalProgress,
   computeCheckInEffectiveness,
+  deleteBreathHoldRecord,
   exportAllDataAsJSON,
   importDataFromJSON,
   loadBreathHoldRecords,
   loadCustomPlaylists,
+  loadLastTechniqueId,
   loadSettings,
   loadUserStats,
   recordBreathHoldTest,
   recordSessionCompletion,
   saveCustomPlaylists,
+  saveLastTechniqueId,
   saveUserStats,
   updateSessionCheckIn,
+  wipeAllDataAndReset,
 } from '../storage';
 import { DEFAULT_LUNG_PROFILE } from '../breathHoldNorms';
+import { FEATURE_GUIDES } from '../../data/featureGuides';
+import { FeatureGuideId } from '../../types/breathwork';
 
 function installMemoryLocalStorage() {
   const store = new Map<string, string>();
@@ -178,4 +184,122 @@ describe('storage & streak grace logic', () => {
     expect(loadCustomPlaylists()[0].name).toBe('My Evening Stack');
     expect(loadSettings().dailyGoalMinutes).toBe(10);
   });
+
+  it('deletes breath-hold records cleanly and manages last-technique persistence', () => {
+    const first = recordBreathHoldTest('bolt', 24, DEFAULT_LUNG_PROFILE);
+    const second = recordBreathHoldTest('max-hold', 52, DEFAULT_LUNG_PROFILE);
+    expect(loadBreathHoldRecords()).toHaveLength(2);
+
+    const remaining = deleteBreathHoldRecord(first.record.id);
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].id).toBe(second.record.id);
+    expect(loadBreathHoldRecords().some(r => r.id === first.record.id)).toBe(false);
+
+    saveLastTechniqueId('coherent-5-5');
+    expect(loadLastTechniqueId()).toBe('coherent-5-5');
+
+    wipeAllDataAndReset();
+    expect(loadLastTechniqueId()).toBeNull();
+    expect(loadBreathHoldRecords()).toHaveLength(0);
+  });
+
+  it('provides complete feature guide entries for every FeatureGuideId', () => {
+    const expectedIds: FeatureGuideId[] = [
+      'auto-ramp',
+      'stacks',
+      'mood-guide',
+      'breath-hold',
+      'custom-studio',
+      'pre-post-checkin',
+      'voice-guidance',
+      'phase-chimes',
+      'airflow-biofeedback',
+      'ambient-soundscape',
+      'somatic-frequency',
+      'stereo-binaural',
+      'visualizer-geometry',
+      'prep-countdown',
+      'haptics-wakelock',
+      'daily-goal-grace',
+      'safety-filter',
+    ];
+
+    expect(Object.keys(FEATURE_GUIDES).sort()).toEqual([...expectedIds].sort());
+    for (const id of expectedIds) {
+      const entry = FEATURE_GUIDES[id];
+      expect(entry.id).toBe(id);
+      expect(entry.title.trim().length).toBeGreaterThan(0);
+      expect(entry.whatItIs.trim().length).toBeGreaterThan(0);
+      expect(entry.howItHelps.trim().length).toBeGreaterThan(0);
+      expect(entry.bestTiming.trim().length).toBeGreaterThan(0);
+      expect(entry.whenToAvoid.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('tracks same and worse feelingStatus check-ins accurately in effectiveness rankings', () => {
+    const s1 = recordSessionCompletion(
+      {
+        techniqueId: 'box-breathing',
+        techniqueName: 'Box Breathing',
+        durationSeconds: 180,
+        completedCycles: 8,
+      },
+      { customNow: new Date(2026, 5, 11, 9, 0) }
+    );
+    const id1 = s1.history[0].id;
+    updateSessionCheckIn(id1, {
+      dimension: 'focus',
+      scoreBefore: 3,
+      scoreAfter: 3,
+      delta: 0,
+      feelingStatus: 'same',
+    });
+
+    const s2 = recordSessionCompletion(
+      {
+        techniqueId: 'box-breathing',
+        techniqueName: 'Box Breathing',
+        durationSeconds: 180,
+        completedCycles: 8,
+      },
+      { customNow: new Date(2026, 5, 12, 9, 0) }
+    );
+    const id2 = s2.history[0].id;
+    const latest = updateSessionCheckIn(id2, {
+      dimension: 'focus',
+      scoreBefore: 4,
+      scoreAfter: 2,
+      delta: -2,
+      feelingStatus: 'worse',
+    });
+
+    expect(latest.history[0].checkIn?.feelingStatus).toBe('worse');
+    expect(latest.history[1].checkIn?.feelingStatus).toBe('same');
+
+    const effectiveness = computeCheckInEffectiveness(latest.history);
+    expect(effectiveness).toHaveLength(1);
+    expect(effectiveness[0].ratedSessions).toBe(2);
+    expect(effectiveness[0].avgPostScore).toBe(2.5);
+    expect(effectiveness[0].avgDelta).toBe(-1);
+  });
+
+  it('includes populated benefits and whenToUse optionsGuide for somatic, ambient, and chime guides', () => {
+    const guideIdsWithOptions: FeatureGuideId[] = [
+      'somatic-frequency',
+      'ambient-soundscape',
+      'phase-chimes',
+    ];
+
+    for (const id of guideIdsWithOptions) {
+      const options = FEATURE_GUIDES[id].optionsGuide;
+      expect(options).toBeDefined();
+      expect(options!.length).toBeGreaterThan(0);
+      for (const opt of options!) {
+        expect(opt.name.trim().length).toBeGreaterThan(0);
+        expect(opt.benefits.trim().length).toBeGreaterThan(0);
+        expect(opt.whenToUse.trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
 });
+

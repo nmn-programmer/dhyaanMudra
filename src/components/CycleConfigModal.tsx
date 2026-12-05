@@ -4,6 +4,7 @@ import {
   Trash2, History, BookmarkCheck
 } from 'lucide-react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { Technique } from '../types/breathwork';
 import {
   loadCyclePreferences,
@@ -13,6 +14,7 @@ import {
 } from '../utils/storage';
 
 interface CycleConfigModalProps {
+  isOpen?: boolean;
   technique: Technique;
   currentCycles: number;
   onSetCycles: (cycles: number) => void;
@@ -20,13 +22,15 @@ interface CycleConfigModalProps {
 }
 
 export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
+  isOpen = true,
   technique,
   currentCycles,
   onSetCycles,
   onClose,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(true, modalRef, onClose);
+  const { shouldRender, isClosing } = useAnimatedPresence(isOpen, 190);
+  useFocusTrap(isOpen, modalRef, onClose);
   const [cyclePrefs, setCyclePrefs] = useState(() => loadCyclePreferences());
   const [isAddingPreset, setIsAddingPreset] = useState(false);
   const [newPresetValue, setNewPresetValue] = useState<number>(10);
@@ -77,9 +81,13 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
 
   const isRemembered = cyclePrefs.techniqueCyclePreferences[technique.id] !== undefined;
 
+  if (!shouldRender) return null;
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-md p-0 sm:p-4"
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-md p-0 sm:p-4 ${
+        isClosing ? 'animate-backdrop-out pointer-events-none' : 'animate-backdrop-in'
+      }`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -88,17 +96,19 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-2xl p-6 relative flex flex-col max-h-[90dvh] overflow-y-auto no-scrollbar animate-sheet-in focus:outline-none"
+        className={`w-full sm:max-w-md rounded-t-2xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] p-4 sm:p-6 relative flex flex-col max-h-[88dvh] overflow-y-auto no-scrollbar focus:outline-none ${
+          isClosing ? 'animate-sheet-out' : 'animate-sheet-in'
+        }`}
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
+        <div className="flex items-center justify-between mb-3 sm:mb-4">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
               <Repeat className="w-4 h-4" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-semibold text-[var(--ink-primary)] truncate">
+                <h3 className="text-sm sm:text-base font-semibold text-[var(--ink-primary)] truncate">
                   Target Practice Cycles
                 </h3>
                 {isRemembered && (
@@ -115,7 +125,7 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close cycle configurator"
-            className="w-9 h-9 rounded-full bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center justify-center transition shrink-0"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center justify-center transition shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -162,13 +172,13 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
         <div className="text-[11px] font-mono text-[var(--ink-muted)] uppercase tracking-wider mb-1.5">
           Standard Presets
         </div>
-        <div className="grid grid-cols-2 gap-2 mb-4">
+        <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mb-3 sm:mb-4">
           {standardPresets.map(p => (
             <button
               key={p.label}
               type="button"
               onClick={() => handleSelectCycles(p.cycles)}
-              className={`p-3 rounded-2xl border text-left transition flex flex-col justify-between ${
+              className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border text-left transition flex flex-col justify-between ${
                 currentCycles === p.cycles
                   ? 'bg-[var(--surface-active)] border-[var(--border-strong)] text-[var(--ink-primary)]'
                   : 'bg-[var(--canvas-elevated)] border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
@@ -178,7 +188,7 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
                 <span>{p.label}</span>
                 {p.cycles === 0 && <InfinityIcon className="w-4 h-4 text-[var(--accent)]" />}
               </div>
-              <span className="text-[11px] font-mono tabular-nums text-[var(--ink-muted)] mt-1">{p.sub}</span>
+              <span className="text-[11px] font-mono tabular-nums text-[var(--ink-muted)] mt-0.5 sm:mt-1">{p.sub}</span>
             </button>
           ))}
         </div>
@@ -304,7 +314,7 @@ export const CycleConfigModal: React.FC<CycleConfigModalProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="w-full min-h-[46px] py-3 rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-sm transition shadow-[var(--shadow-cta)] active:scale-[0.98]"
+          className="w-full min-h-[40px] sm:min-h-[46px] py-2.5 sm:py-3 rounded-xl sm:rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-xs sm:text-sm transition shadow-[var(--shadow-cta)] active:scale-[0.98]"
         >
           Confirm &amp; Remember Target
         </button>

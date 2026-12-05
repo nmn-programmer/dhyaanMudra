@@ -32,11 +32,11 @@
     --teal: #0d9488;
     --teal-soft: rgba(13, 148, 136, 0.12);
 
-    --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.85) inset, 0 2px 6px -1px rgba(15, 36, 25, 0.06), 0 12px 28px -8px rgba(15, 36, 25, 0.11);
-    --shadow-elevated: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 6px 16px -3px rgba(15, 36, 25, 0.1), 0 26px 52px -12px rgba(15, 36, 25, 0.2);
-    --shadow-inset: inset 0 2px 4px rgba(15, 36, 25, 0.06), inset 0 0 0 1px rgba(15, 36, 25, 0.04);
-    --shadow-cta: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 4px 10px -2px rgba(4, 120, 87, 0.3), 0 14px 30px -6px rgba(4, 120, 87, 0.38);
-    --scrim: rgba(12, 28, 19, 0.45);
+    --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.92) inset, 0 2px 6px -1px rgba(15, 36, 25, 0.07), 0 12px 26px -8px rgba(15, 36, 25, 0.12);
+    --shadow-elevated: 0 1px 0 rgba(255, 255, 255, 0.96) inset, 0 8px 20px -4px rgba(15, 36, 25, 0.12), 0 28px 58px -12px rgba(15, 36, 25, 0.24);
+    --shadow-inset: inset 0 2px 5px rgba(15, 36, 25, 0.08), inset 0 0 0 1px rgba(15, 36, 25, 0.05);
+    --shadow-cta: 0 1px 0 rgba(255, 255, 255, 0.32) inset, 0 4px 12px -2px rgba(4, 120, 87, 0.32), 0 16px 32px -6px rgba(4, 120, 87, 0.42);
+    --scrim: rgba(12, 28, 19, 0.48);
     --zen-veil: rgba(7, 19, 13, 0.62);
   }
 
@@ -65,11 +65,11 @@
     --teal: #2dd4bf;
     --teal-soft: rgba(45, 212, 191, 0.16);
 
-    --shadow-card: 0 1px 0 rgba(167, 243, 208, 0.09) inset, 0 4px 12px -2px rgba(0, 0, 0, 0.44), 0 16px 36px -10px rgba(0, 0, 0, 0.6);
-    --shadow-elevated: 0 1px 0 rgba(167, 243, 208, 0.13) inset, 0 10px 26px -4px rgba(0, 0, 0, 0.58), 0 30px 64px -14px rgba(0, 0, 0, 0.78);
-    --shadow-inset: inset 0 2px 5px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(110, 231, 183, 0.05);
-    --shadow-cta: 0 1px 0 rgba(255, 255, 255, 0.22) inset, 0 4px 12px -2px rgba(16, 185, 129, 0.32), 0 16px 36px -6px rgba(16, 185, 129, 0.42);
-    --scrim: rgba(2, 8, 5, 0.74);
+    --shadow-card: 0 1px 0 rgba(167, 243, 208, 0.11) inset, 0 4px 12px -2px rgba(0, 0, 0, 0.46), 0 16px 36px -10px rgba(0, 0, 0, 0.64);
+    --shadow-elevated: 0 1px 0 rgba(167, 243, 208, 0.16) inset, 0 12px 28px -4px rgba(0, 0, 0, 0.64), 0 32px 68px -14px rgba(0, 0, 0, 0.84);
+    --shadow-inset: inset 0 2px 6px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(110, 231, 183, 0.06);
+    --shadow-cta: 0 1px 0 rgba(255, 255, 255, 0.28) inset, 0 4px 14px -2px rgba(16, 185, 129, 0.36), 0 18px 38px -6px rgba(16, 185, 129, 0.46);
+    --scrim: rgba(2, 8, 5, 0.76);
     --zen-veil: rgba(1, 5, 3, 0.86);
   }
 
@@ -118,7 +118,25 @@
   min-height: 0;
 }
 
-/* Smooth view/drawer transitions (compositor-only) */
+/* Smooth view/drawer/backdrop transitions (compositor-only) */
+@keyframes backdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes backdropFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes sheetSlideUp {
   from {
     opacity: 0;
@@ -127,6 +145,17 @@
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes sheetSlideDown {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.975);
   }
 }
 
@@ -141,6 +170,17 @@
   }
 }
 
+@keyframes drawerSlideOutLeft {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
 @keyframes fadeInScale {
   from {
     opacity: 0;
@@ -152,16 +192,47 @@
   }
 }
 
+@keyframes fadeOutScale {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.animate-backdrop-in {
+  animation: backdropFadeIn 190ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-backdrop-out {
+  animation: backdropFadeOut 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 .animate-sheet-in {
   animation: sheetSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-sheet-out {
+  animation: sheetSlideDown 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-drawer-left {
   animation: drawerSlideLeft 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+.animate-drawer-out-left {
+  animation: drawerSlideOutLeft 190ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 .animate-fade-scale {
   animation: fadeInScale 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-fade-out-scale {
+  animation: fadeOutScale 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Hide scrollbar while keeping scrollability */

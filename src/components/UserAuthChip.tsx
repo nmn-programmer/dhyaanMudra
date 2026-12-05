@@ -12,6 +12,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { downloadSanctuaryBackup, importDataFromJSON } from '../utils/storage';
 import { cloudSync } from '../services/cloudSyncService';
 
@@ -19,15 +20,18 @@ interface UserAuthChipProps {
   onOpenAuthModal: () => void;
   onDataRestored?: () => void;
   placement?: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+  compact?: boolean;
 }
 
 export const UserAuthChip: React.FC<UserAuthChipProps> = ({
   onOpenAuthModal,
   onDataRestored,
   placement = 'bottom-right',
+  compact = false,
 }) => {
   const { user, signOut, loading, isAuthenticating } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
+  const { shouldRender: shouldRenderMenu, isClosing: isClosingMenu } = useAnimatedPresence(isOpen, 160);
   const [backupStatus, setBackupStatus] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -37,8 +41,17 @@ export const UserAuthChip: React.FC<UserAuthChipProps> = ({
         setIsOpen(false);
       }
     };
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
   }, []);
 
   if (loading) {
@@ -95,13 +108,27 @@ export const UserAuthChip: React.FC<UserAuthChipProps> = ({
     e.target.value = '';
   };
 
+  const opensUpward = placement.startsWith('top');
+  const chevronRotationClass = opensUpward
+    ? isOpen
+      ? 'rotate-0 text-[var(--accent)]'
+      : 'rotate-180'
+    : isOpen
+      ? 'rotate-180 text-[var(--accent)]'
+      : 'rotate-0';
+
   return (
     <div className="relative" ref={dropdownRef}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="min-h-[38px] flex items-center gap-2 py-1 px-2.5 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] text-xs text-[var(--ink-primary)] transition active:scale-95 whitespace-nowrap shrink-0"
+        aria-expanded={isOpen}
+        aria-haspopup="menu"
+        className={`${
+          compact ? 'min-h-[38px] px-2' : 'min-h-[38px] px-2.5'
+        } flex items-center gap-1.5 sm:gap-2 py-1 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] text-xs text-[var(--ink-primary)] transition active:scale-95 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]`}
         title={isGuest ? 'Offline Guest Mode (IndexedDB)' : `Cloud Synced (${user?.email})`}
+        aria-label={isGuest ? 'Account and backup menu (Guest)' : `Account menu (${user?.displayName || 'Cloud'})`}
       >
         {user?.photoURL ? (
           <img
@@ -116,15 +143,23 @@ export const UserAuthChip: React.FC<UserAuthChipProps> = ({
           </div>
         )}
 
-        <span className="hidden sm:inline text-xs font-medium text-[var(--ink-secondary)]">
-          {isGuest ? 'Guest' : user?.displayName || 'Cloud'}
-        </span>
+        {!compact && (
+          <span className="hidden sm:inline text-xs font-medium text-[var(--ink-secondary)]">
+            {isGuest ? 'Guest' : user?.displayName || 'Cloud'}
+          </span>
+        )}
 
-        <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-[var(--ink-muted)] transition-transform duration-200 ease-apple ${chevronRotationClass}`}
+        />
       </button>
 
-      {isOpen && (
-        <div className={`absolute ${placementClass} w-72 max-w-[calc(100vw-32px)] rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] p-3.5 shadow-[var(--shadow-elevated)] z-50 animate-fade-scale`}>
+      {shouldRenderMenu && (
+        <div
+          className={`absolute ${placementClass} w-72 max-w-[calc(100vw-32px)] rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] p-3.5 shadow-[var(--shadow-elevated)] z-50 ${
+            isClosingMenu ? 'animate-fade-out-scale pointer-events-none' : 'animate-fade-scale'
+          }`}
+        >
           <div className="flex items-center gap-2.5 pb-2.5 border-b border-[var(--border-hairline)]">
             {user?.photoURL ? (
               <img

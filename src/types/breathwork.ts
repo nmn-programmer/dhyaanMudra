@@ -119,11 +119,15 @@ export interface AuthUser {
 
 export type CheckInDimension = 'calm' | 'focus' | 'energized';
 
+export type CheckInFeelingStatus = 'worse' | 'same' | 'better';
+
 export interface SessionCheckIn {
   dimension: CheckInDimension;
   scoreBefore?: number; // 1-5
   scoreAfter: number; // 1-5
   delta?: number;
+  feelingStatus?: CheckInFeelingStatus;
+  baselineStatus?: 'worse' | 'same';
 }
 
 export interface SessionRecord {
@@ -214,7 +218,6 @@ export type PracticeCondition =
 export interface MoodRecommendationQuery {
   currentMood: CurrentMoodState;
   targetMood: TargetMoodState;
-  availableMinutes: number;
   conditions: PracticeCondition[];
 }
 
@@ -260,3 +263,45 @@ export interface BreathworkPlaylist {
   isCustom?: boolean;
 }
 
+/* =========================================================================
+ * Universal Contextual Feature & Control Education Types
+ * ========================================================================= */
+
+export type FeatureGuideId =
+  | 'auto-ramp'
+  | 'stacks'
+  | 'mood-guide'
+  | 'breath-hold'
+  | 'custom-studio'
+  | 'pre-post-checkin'
+  | 'voice-guidance'
+  | 'phase-chimes'
+  | 'airflow-biofeedback'
+  | 'ambient-soundscape'
+  | 'somatic-frequency'
+  | 'stereo-binaural'
+  | 'visualizer-geometry'
+  | 'prep-countdown'
+  | 'haptics-wakelock'
+  | 'daily-goal-grace'
+  | 'safety-filter';
+
+export interface FeatureGuideOption {
+  name: string;
+  spec?: string;
+  benefits: string;
+  whenToUse: string;
+}
+
+export interface FeatureGuideEntry {
+  id: FeatureGuideId;
+  title: string;
+  tagline: string;
+  category: 'Practice Mechanics' | 'Acoustic & Somatic Audio' | 'Assessments & Tools' | 'Progress & Safety';
+  whatItIs: string;
+  howItHelps: string;
+  bestTiming: string;
+  whenToAvoid: string;
+  quickTip?: string;
+  optionsGuide?: FeatureGuideOption[];
+}

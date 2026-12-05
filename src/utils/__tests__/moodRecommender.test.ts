@@ -7,7 +7,6 @@ describe('moodRecommender', () => {
     const matches = recommendTechniques(DEFAULT_TECHNIQUES, {
       currentMood: 'tired',
       targetMood: 'energized',
-      availableMinutes: 5,
       conditions: ['full-stomach'],
     });
 
@@ -20,7 +19,6 @@ describe('moodRecommender', () => {
     const matches = recommendTechniques(DEFAULT_TECHNIQUES, {
       currentMood: 'anxious',
       targetMood: 'calm',
-      availableMinutes: 3,
       conditions: ['beginner'],
     });
 
@@ -35,7 +33,6 @@ describe('moodRecommender', () => {
     const matches = recommendTechniques(DEFAULT_TECHNIQUES, {
       currentMood: 'wired',
       targetMood: 'sleep',
-      availableMinutes: 10,
       conditions: ['bedtime'],
     });
 

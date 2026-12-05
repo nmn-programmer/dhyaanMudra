@@ -191,6 +191,29 @@ export async function clearIdbStore(storeName: StoreName): Promise<void> {
   }
 }
 
+export async function deleteIdbBreathHoldRecord(id: string): Promise<void> {
+  await deleteIdbItem(STORES.BREATH_HOLD_TESTS, id);
+}
+
+export async function replaceIdbBreathHoldRecords(records: BreathHoldRecord[]): Promise<void> {
+  if (!isIdbSupported()) return;
+  try {
+    const db = await getDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORES.BREATH_HOLD_TESTS, 'readwrite');
+      const store = tx.objectStore(STORES.BREATH_HOLD_TESTS);
+      store.clear();
+      records.forEach(rec => {
+        store.put(rec);
+      });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (err) {
+    console.warn('IndexedDB replace breath-hold tests error:', err);
+  }
+}
+
 /**
  * Clears every guest IndexedDB object store during a full sanctuary wipe.
  */

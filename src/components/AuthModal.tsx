@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { DhyaanMudraLogo } from './DhyaanMudraLogo';
 import { downloadSanctuaryBackup, importDataFromJSON } from '../utils/storage';
 import { cloudSync } from '../services/cloudSyncService';
@@ -42,9 +43,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [backupStatus, setBackupStatus] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const modalRef = useRef<HTMLDivElement>(null);
+  const { shouldRender, isClosing } = useAnimatedPresence(isOpen, 190);
   useFocusTrap(isOpen, modalRef, onClose);
 
-  if (!isOpen) return null;
+  if (!shouldRender) return null;
 
   const isSignedIn = Boolean(user && !user.isGuest);
 
@@ -163,7 +165,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--scrim)] backdrop-blur-sm"
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--scrim)] backdrop-blur-sm ${
+        isClosing ? 'animate-backdrop-out pointer-events-none' : 'animate-backdrop-in'
+      }`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -173,38 +177,40 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         ref={modalRef}
         tabIndex={-1}
         onClick={e => e.stopPropagation()}
-        className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto no-scrollbar bg-[var(--surface)] border border-[var(--border-hairline)] rounded-3xl p-5 sm:p-6 shadow-[var(--shadow-elevated)] animate-sheet-in focus:outline-none"
+        className={`relative w-full max-w-md max-h-[90dvh] overflow-y-auto no-scrollbar bg-[var(--surface)] border border-[var(--border-hairline)] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[var(--shadow-elevated)] focus:outline-none ${
+          isClosing ? 'animate-sheet-out' : 'animate-sheet-in'
+        }`}
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Close profile dialog"
-          className="absolute top-4 right-4 p-2 rounded-full bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition"
+          className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 p-1.5 sm:p-2 rounded-full bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition"
         >
           <X className="w-4 h-4" />
         </button>
 
         {isSignedIn && user ? (
-          <div className="space-y-4 text-center">
+          <div className="space-y-3.5 sm:space-y-4 text-center">
             <div className="flex flex-col items-center">
               {user.photoURL ? (
                 <img
                   src={user.photoURL}
                   alt={user.displayName || 'Profile'}
                   referrerPolicy="no-referrer"
-                  className="w-16 h-16 rounded-2xl object-cover border border-[var(--border-strong)] shadow-[var(--shadow-card)] mb-3"
+                  className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl object-cover border border-[var(--border-strong)] shadow-[var(--shadow-card)] mb-2.5 sm:mb-3"
                 />
               ) : (
-                <div className="w-16 h-16 rounded-2xl bg-[var(--accent-soft)] border border-[var(--border-strong)] text-[var(--accent-ink)] text-xl font-bold flex items-center justify-center shadow-[var(--shadow-card)] mb-3">
+                <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-[var(--accent-soft)] border border-[var(--border-strong)] text-[var(--accent-ink)] text-lg sm:text-xl font-bold flex items-center justify-center shadow-[var(--shadow-card)] mb-2.5 sm:mb-3">
                   {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
                 </div>
               )}
-              <h2 className="text-xl font-semibold text-[var(--ink-primary)] font-serif-display">
+              <h2 className="text-lg sm:text-xl font-semibold text-[var(--ink-primary)] font-serif-display">
                 {user.displayName || 'Cloud Practitioner'}
               </h2>
-              <p className="text-xs text-[var(--ink-secondary)] mt-0.5">{user.email}</p>
+              <p className="text-[11px] sm:text-xs text-[var(--ink-secondary)] mt-0.5">{user.email}</p>
 
-              <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-ink)] px-3 py-1 rounded-xl bg-[var(--surface-active)] border border-[var(--border-strong)]">
+              <div className="mt-2.5 sm:mt-3 inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-[var(--accent-ink)] px-2.5 sm:px-3 py-1 rounded-xl bg-[var(--surface-active)] border border-[var(--border-strong)]">
                 <Cloud className="w-3.5 h-3.5 text-[var(--accent)]" />
                 <span>Cloud Sync Active</span>
               </div>
@@ -212,7 +218,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             {renderBackupControls()}
 
-            <div className="pt-2">
+            <div className="pt-1.5 sm:pt-2">
               <button
                 type="button"
                 onClick={async () => {
@@ -220,7 +226,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   onClose();
                 }}
                 disabled={isAuthenticating}
-                className="w-full py-2.5 px-3 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--surface-active)] text-[var(--ink-primary)] text-xs font-medium flex items-center justify-center gap-2 transition"
+                className="w-full py-2 sm:py-2.5 px-3 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--surface-active)] text-[var(--ink-primary)] text-xs font-medium flex items-center justify-center gap-2 transition"
               >
                 <LogOut className="w-3.5 h-3.5 text-[var(--ink-secondary)]" />
                 <span>Sign Out</span>
@@ -229,12 +235,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         ) : (
           <>
-            <div className="text-center mb-4">
-              <DhyaanMudraLogo size={42} className="mx-auto rounded-2xl mb-2.5 shadow-[var(--shadow-card)]" />
-              <h2 className="text-xl font-semibold text-[var(--ink-primary)] tracking-tight font-serif-display">
+            <div className="text-center mb-3.5 sm:mb-4">
+              <DhyaanMudraLogo size={36} className="mx-auto rounded-xl sm:rounded-2xl mb-2 sm:mb-2.5 shadow-[var(--shadow-card)]" />
+              <h2 className="text-lg sm:text-xl font-semibold text-[var(--ink-primary)] tracking-tight font-serif-display">
                 {tab === 'signin' ? 'Welcome to Dhyaan Mudra' : 'Create Your Cloud Sanctuary'}
               </h2>
-              <p className="text-xs text-[var(--ink-secondary)] mt-1">
+              <p className="text-[11px] sm:text-xs text-[var(--ink-secondary)] mt-0.5 sm:mt-1">
                 {tab === 'signin'
                   ? 'Sign in to sync streaks, breath-hold tests, and custom rhythms across devices'
                   : 'Save your routines and respiratory progress securely to the cloud'}
@@ -264,7 +270,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="button"
                   onClick={handleGoogleSignIn}
                   disabled={isAuthenticating}
-                  className="w-full min-h-[42px] py-2.5 px-4 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--surface-active)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] text-[var(--ink-primary)] font-medium text-xs flex items-center justify-center gap-2.5 transition active:scale-98"
+                  className="w-full min-h-[38px] sm:min-h-[42px] py-2 sm:py-2.5 px-4 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--surface-active)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] text-[var(--ink-primary)] font-medium text-xs flex items-center justify-center gap-2.5 transition active:scale-98"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24">
                     <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.15Z" />
@@ -380,7 +386,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <button
                     type="submit"
                     disabled={isAuthenticating}
-                    className="w-full min-h-[42px] py-2.5 mt-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-xs shadow-[var(--shadow-cta)] transition active:scale-98 flex items-center justify-center gap-1.5"
+                    className="w-full min-h-[38px] sm:min-h-[42px] py-2 sm:py-2.5 mt-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-xs shadow-[var(--shadow-cta)] transition active:scale-98 flex items-center justify-center gap-1.5"
                   >
                     <span>{tab === 'signin' ? 'Sign In' : 'Create Account'}</span>
                     <ArrowRight className="w-3.5 h-3.5" />

@@ -6,6 +6,7 @@ import {
   BreathPhaseType,
   BreathworkPlaylist,
   CheckInDimension,
+  CheckInFeelingStatus,
   SessionCheckIn,
   SessionRecord,
   Technique,
@@ -20,6 +21,7 @@ import { triggerHaptic } from '../utils/haptics';
 import {
   loadCyclePreferences,
   recordSessionCompletion,
+  saveLastTechniqueId,
   saveTechniqueCyclePreference,
   updateSessionCheckIn,
 } from '../utils/storage';
@@ -60,7 +62,11 @@ export function useBreathSession({
   const [playlistStageIndex, setPlaylistStageIndex] = useState<number>(0);
 
   // Pre-session baseline check-in & latest completed session ID for post-session rating
-  const [preCheckIn, setPreCheckIn] = useState<{ dimension: CheckInDimension; scoreBefore: number } | null>(null);
+  const [preCheckIn, setPreCheckIn] = useState<{
+    dimension: CheckInDimension;
+    scoreBefore: number;
+    baselineStatus?: 'worse' | 'same';
+  } | null>(null);
   const [lastCompletedSessionId, setLastCompletedSessionId] = useState<string | null>(null);
   const [postCheckInSubmitted, setPostCheckInSubmitted] = useState(false);
 
@@ -398,6 +404,9 @@ export function useBreathSession({
 
     const onVisibilityChange = () => {
       if (isRunningRef.current) {
+        if (!document.hidden) {
+          audioEngine.resumeIfNeeded();
+        }
         advanceClockFrame(performance.now());
       }
     };
@@ -567,6 +576,7 @@ export function useBreathSession({
 
       currentTechniqueRef.current = tech;
       setCurrentTechnique(tech);
+      saveLastTechniqueId(tech.id);
 
       const prefs = loadCyclePreferences();
       let targetCount: number;
@@ -701,18 +711,35 @@ export function useBreathSession({
     saveTechniqueCyclePreference(currentTechniqueRef.current.id, cycles);
   }, []);
 
-  const submitPostCheckIn = useCallback((dimension: CheckInDimension, scoreAfter: number) => {
-    if (!lastCompletedSessionId) return;
-    const scoreBefore = preCheckInRef.current?.scoreBefore;
-    const checkIn: SessionCheckIn = {
-      dimension,
-      ...(typeof scoreBefore === 'number' ? { scoreBefore, delta: scoreAfter - scoreBefore } : {}),
-      scoreAfter,
-    };
-    const updatedStats = updateSessionCheckIn(lastCompletedSessionId, checkIn);
-    setPostCheckInSubmitted(true);
-    onCheckInUpdatedRef.current?.(lastCompletedSessionId, checkIn, updatedStats);
-  }, [lastCompletedSessionId]);
+  const submitPostCheckIn = useCallback(
+    (dimension: CheckInDimension, scoreAfter: number, feelingStatus?: CheckInFeelingStatus) => {
+      if (!lastCompletedSessionId) return;
+      const scoreBefore = preCheckInRef.current?.scoreBefore;
+      let delta: number | undefined =
+        typeof scoreBefore === 'number' ? scoreAfter - scoreBefore : undefined;
+
+      if (feelingStatus === 'worse') {
+        delta = typeof scoreBefore === 'number' ? Math.min(-1, scoreAfter - scoreBefore) : -1;
+      } else if (feelingStatus === 'same') {
+        delta = 0;
+      }
+
+      const checkIn: SessionCheckIn = {
+        dimension,
+        ...(typeof scoreBefore === 'number' ? { scoreBefore } : {}),
+        ...(typeof delta === 'number' ? { delta } : {}),
+        scoreAfter,
+        ...(feelingStatus ? { feelingStatus } : {}),
+        ...(preCheckInRef.current?.baselineStatus
+          ? { baselineStatus: preCheckInRef.current.baselineStatus }
+          : {}),
+      };
+      const updatedStats = updateSessionCheckIn(lastCompletedSessionId, checkIn);
+      setPostCheckInSubmitted(true);
+      onCheckInUpdatedRef.current?.(lastCompletedSessionId, checkIn, updatedStats);
+    },
+    [lastCompletedSessionId]
+  );
 
   const enforceSafetyFilter = useCallback(
     (filteredList: Technique[]) => {

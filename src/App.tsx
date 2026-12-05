@@ -14,6 +14,7 @@ import {
   BreathworkPlaylist,
   SessionCheckIn,
   SessionRecord,
+  FeatureGuideId,
 } from './types/breathwork';
 import { DEFAULT_TECHNIQUES } from './data/techniques';
 import { DEFAULT_PLAYLISTS } from './data/playlists';
@@ -36,12 +37,18 @@ import {
   recordBreathHoldTest,
   deleteBreathHoldRecord,
   saveCyclePreferences,
+  loadLastTechniqueId,
 } from './utils/storage';
 import { cloudSync } from './services/cloudSyncService';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { useBreathSession } from './hooks/useBreathSession';
 import { useFocusTrap } from './hooks/useFocusTrap';
+import { useAnimatedPresence } from './hooks/useAnimatedPresence';
+import { useZenMode } from './hooks/useZenMode';
+import { useAppKeyboardShortcuts } from './hooks/useAppKeyboardShortcuts';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppHeader } from './components/AppHeader';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { PracticeStage } from './components/PracticeStage';
 import { AuthModal } from './components/AuthModal';
 import { CustomPatternStudio } from './components/CustomPatternStudio';
@@ -49,6 +56,8 @@ import { TechniqueInfoModal } from './components/TechniqueInfoModal';
 import { CycleConfigModal } from './components/CycleConfigModal';
 import { MoodRecommenderModal } from './components/MoodRecommenderModal';
 import { PlaylistsModal } from './components/PlaylistsModal';
+import { BreathHoldTestModal } from './components/BreathHoldTestModal';
+import { FeatureInfoModal } from './components/FeatureInfoModal';
 import { ExploreBento } from './components/ExploreBento';
 import { ControlsBento } from './components/ControlsBento';
 import { InsightsView } from './components/InsightsView';
@@ -86,9 +95,15 @@ function MainApp() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showMoodRecommender, setShowMoodRecommender] = useState(false);
   const [showPlaylistsModal, setShowPlaylistsModal] = useState(false);
+  const [showBreathHoldModal, setShowBreathHoldModal] = useState(false);
+  const [activeFeatureGuideId, setActiveFeatureGuideId] = useState<FeatureGuideId | null>(null);
   const [infoModalTechnique, setInfoModalTechnique] = useState<Technique | null>(null);
 
   const mobileControlsRef = useRef<HTMLDivElement>(null);
+  const {
+    shouldRender: shouldRenderMobileControls,
+    isClosing: isClosingMobileControls,
+  } = useAnimatedPresence(showMobileControls, 190);
   useFocusTrap(showMobileControls, mobileControlsRef, () => setShowMobileControls(false));
 
   // Refs synced for async callbacks
@@ -97,12 +112,16 @@ function MainApp() {
   const userRef = useRef(user);
   userRef.current = user;
 
-  // Initial technique memoized once
-  const initialTechnique = useMemo(
-    () => allTechniques[0] || DEFAULT_TECHNIQUES[0],
+  // Initial technique restored from last active practice selection
+  const initialTechnique = useMemo(() => {
+    const lastId = loadLastTechniqueId();
+    if (lastId) {
+      const match = allTechniques.find(t => t.id === lastId);
+      if (match) return match;
+    }
+    return allTechniques[0] || DEFAULT_TECHNIQUES[0];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  );
+  }, []);
 
   const handleSessionRecorded = useCallback((session: SessionRecord, updatedStats: UserStats) => {
     setUserStats(updatedStats);
@@ -159,11 +178,11 @@ function MainApp() {
     onCheckInUpdated: handleCheckInUpdated,
   });
 
-  // Idle Zen Mode state (collapses side columns & header + slowly darkens screen)
-  const [isZenDimmed, setIsZenDimmed] = useState(false);
-  const isZenDimmedRef = useRef(false);
-  isZenDimmedRef.current = isZenDimmed;
-  const zenTimerRef = useRef<number | null>(null);
+  // Extracted Zen mode inactivity monitor
+  const { isZenDimmed, resetZenTimer } = useZenMode({
+    isRunning,
+    activeView,
+  });
 
   // Apply dual theme class + theme-color meta tag
   useEffect(() => {
@@ -255,45 +274,6 @@ function MainApp() {
     }
   }, []);
 
-  // Global idle Zen inactivity monitor (wakes on mousemove, click, touch, or keypress)
-  const resetZenTimer = useCallback(() => {
-    if (isZenDimmedRef.current) {
-      setIsZenDimmed(false);
-    }
-    if (zenTimerRef.current) {
-      window.clearTimeout(zenTimerRef.current);
-    }
-    if (isRunning && activeView === 'practice') {
-      zenTimerRef.current = window.setTimeout(() => {
-        setIsZenDimmed(true);
-      }, 4000);
-    }
-  }, [isRunning, activeView]);
-
-  useEffect(() => {
-    if (isRunning && activeView === 'practice') {
-      resetZenTimer();
-      const handleWake = () => resetZenTimer();
-      window.addEventListener('mousemove', handleWake, { passive: true });
-      window.addEventListener('pointerdown', handleWake, { passive: true });
-      window.addEventListener('keydown', handleWake);
-      return () => {
-        window.removeEventListener('mousemove', handleWake);
-        window.removeEventListener('pointerdown', handleWake);
-        window.removeEventListener('keydown', handleWake);
-        if (zenTimerRef.current) window.clearTimeout(zenTimerRef.current);
-      };
-    } else {
-      setIsZenDimmed(false);
-      if (zenTimerRef.current) {
-        window.clearTimeout(zenTimerRef.current);
-      }
-    }
-    return () => {
-      if (zenTimerRef.current) window.clearTimeout(zenTimerRef.current);
-    };
-  }, [isRunning, activeView, resetZenTimer]);
-
   // Settings updater with Cloud Sync
   const handleUpdateSettings = useCallback(
     (partial: Partial<AppSettings>) => {
@@ -326,93 +306,35 @@ function MainApp() {
     });
   }, []);
 
-  // Global keyboard shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement
-      ) {
-        return;
-      }
-      if (
-        infoModalTechnique ||
-        showCycleConfig ||
-        showPatternStudio ||
-        showAuthModal ||
-        showMoodRecommender ||
-        showPlaylistsModal ||
-        showMobileControls
-      ) {
-        return;
-      }
+  const hasBlockingModalOpen = Boolean(
+    infoModalTechnique ||
+      showCycleConfig ||
+      showPatternStudio ||
+      showAuthModal ||
+      showMoodRecommender ||
+      showPlaylistsModal ||
+      showMobileControls ||
+      showBreathHoldModal ||
+      activeFeatureGuideId
+  );
 
-      if (e.key === 'Escape' && isFullscreenPractice) {
-        e.preventDefault();
-        exitFullscreenPractice();
-      } else if (e.code === 'Space' && activeView === 'practice') {
-        e.preventDefault();
-        if (isRunning) {
-          pauseSession();
-        } else {
-          startSession();
-        }
-      } else if ((e.key === 'r' || e.key === 'R') && activeView === 'practice') {
-        e.preventDefault();
-        resetSession();
-      } else if (e.key === 'f' || e.key === 'F') {
-        e.preventDefault();
-        if (isFullscreenPractice) {
-          exitFullscreenPractice();
-        } else {
-          enterFullscreenPractice();
-        }
-      } else if (e.key === '[' && activeView === 'practice' && !isFullscreenPractice) {
-        e.preventDefault();
-        setIsLeftPanelOpen(prev => !prev);
-      } else if (e.key === ']' && activeView === 'practice' && !isFullscreenPractice) {
-        e.preventDefault();
-        setIsRightPanelOpen(prev => !prev);
-      } else if (e.key === 'm' || e.key === 'M') {
-        e.preventDefault();
-        toggleMute();
-      } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && activeView === 'practice') {
-        e.preventDefault();
-        const available = allTechniques;
-        const currentIdx = available.findIndex(t => t.id === currentTechnique.id);
-        if (currentIdx !== -1 && available.length > 0) {
-          let nextIdx = e.key === 'ArrowRight' ? currentIdx + 1 : currentIdx - 1;
-          if (nextIdx >= available.length) nextIdx = 0;
-          if (nextIdx < 0) nextIdx = available.length - 1;
-          selectTechnique(available[nextIdx]);
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
+  useAppKeyboardShortcuts({
     activeView,
     allTechniques,
-    currentTechnique.id,
-    enterFullscreenPractice,
-    exitFullscreenPractice,
-    infoModalTechnique,
-    isFullscreenPractice,
+    currentTechniqueId: currentTechnique.id,
     isRunning,
+    isFullscreenPractice,
+    hasBlockingModalOpen,
+    startSession,
     pauseSession,
     resetSession,
     selectTechnique,
-    showAuthModal,
-    showCycleConfig,
-    showMobileControls,
-    showMoodRecommender,
-    showPatternStudio,
-    showPlaylistsModal,
-    startSession,
+    enterFullscreenPractice,
+    exitFullscreenPractice,
+    toggleLeftPanel: () => setIsLeftPanelOpen(prev => !prev),
+    toggleRightPanel: () => setIsRightPanelOpen(prev => !prev),
     toggleMute,
-  ]);
+  });
 
   const handleSaveCustomPattern = (newPattern: Technique) => {
     const exists = customTechniques.some(t => t.id === newPattern.id);
@@ -591,6 +513,7 @@ function MainApp() {
       onOpenLeftPanel={() => setIsLeftPanelOpen(true)}
       onOpenRightPanel={() => setIsRightPanelOpen(true)}
       onOpenInfoModal={(tech) => setInfoModalTechnique(tech)}
+      onOpenFeatureInfo={setActiveFeatureGuideId}
       onOpenCycleConfig={() => setShowCycleConfig(true)}
       onOpenPlaylists={() => setShowPlaylistsModal(true)}
       onToggleAutoRamp={() => handleUpdateSettings({ autoRampEnabled: !settings.autoRampEnabled })}
@@ -650,11 +573,11 @@ function MainApp() {
                 aria-label="Explore breathwork routines"
                 className={`hidden lg:flex flex-col border-r border-[var(--border-hairline)] bg-[var(--surface)]/55 backdrop-blur-sm shadow-[var(--shadow-card)] transition-all duration-700 ease-apple overflow-hidden shrink-0 ${
                   showLeftPane
-                    ? 'w-[340px] xl:w-[376px] opacity-100'
+                    ? 'w-[276px] xl:w-[356px] opacity-100'
                     : 'w-0 opacity-0 border-r-0 pointer-events-none'
                 }`}
               >
-                <div className="w-[340px] xl:w-[376px] h-full flex flex-col p-4 min-h-0">
+                <div className="w-[276px] xl:w-[356px] h-full flex flex-col p-3.5 xl:p-4 min-h-0">
                   <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border-hairline)] shrink-0">
                     <div>
                       <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
@@ -695,6 +618,8 @@ function MainApp() {
                       }}
                       onOpenMoodRecommender={() => setShowMoodRecommender(true)}
                       onOpenPlaylists={() => setShowPlaylistsModal(true)}
+                      onOpenBreathHoldTest={() => setShowBreathHoldModal(true)}
+                      onOpenFeatureInfo={setActiveFeatureGuideId}
                     />
                   </div>
                 </div>
@@ -710,11 +635,11 @@ function MainApp() {
                 aria-label="Controls and audio preferences"
                 className={`hidden lg:flex flex-col border-l border-[var(--border-hairline)] bg-[var(--surface)]/55 backdrop-blur-sm shadow-[var(--shadow-card)] transition-all duration-700 ease-apple overflow-hidden shrink-0 ${
                   showRightPane
-                    ? 'w-[330px] xl:w-[368px] opacity-100'
+                    ? 'w-[276px] xl:w-[356px] opacity-100'
                     : 'w-0 opacity-0 border-l-0 pointer-events-none'
                 }`}
               >
-                <div className="w-[330px] xl:w-[368px] h-full flex flex-col p-4 min-h-0">
+                <div className="w-[276px] xl:w-[356px] h-full flex flex-col p-3.5 xl:p-4 min-h-0">
                   <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border-hairline)] shrink-0">
                     <div>
                       <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
@@ -743,7 +668,9 @@ function MainApp() {
                     <ControlsBento
                       settings={settings}
                       technique={currentTechnique}
+                      isRunning={isRunning}
                       onUpdateSettings={handleUpdateSettings}
+                      onOpenFeatureInfo={setActiveFeatureGuideId}
                       onDataResetOrImported={handleDataRefresh}
                     />
                   </div>
@@ -753,20 +680,20 @@ function MainApp() {
           )}
 
           {activeView === 'explore' && (
-            <main className="flex-1 overflow-y-auto no-scrollbar animate-fade-scale">
-              <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-6 h-full flex flex-col">
-                <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <main className="flex-1 flex flex-col min-h-0 overflow-hidden animate-fade-scale">
+              <div className="max-w-6xl w-full mx-auto px-3 sm:px-6 pt-3 sm:pt-6 flex-1 flex flex-col min-h-0">
+                <div className="shrink-0 mb-2.5 sm:mb-4 flex flex-wrap items-end justify-between gap-2 sm:gap-3">
                   <div>
-                    <h1 className="text-2xl sm:text-3xl font-serif-display font-bold text-[var(--ink-primary)] tracking-tight">
+                    <h1 className="text-lg sm:text-3xl font-serif-display font-bold text-[var(--ink-primary)] tracking-tight">
                       Explore Breathwork Library
                     </h1>
-                    <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-1">
+                    <p className="text-[11.5px] sm:text-sm text-[var(--ink-secondary)] mt-0.5 sm:mt-1">
                       Select any routine to load it on the Practice Stage, or use the Mood Recommender for a tailored pick.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex-1 min-h-0">
+                <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-6">
                   <ExploreBento
                     techniques={filteredTechniques}
                     currentTechnique={currentTechnique}
@@ -788,6 +715,8 @@ function MainApp() {
                     }}
                     onOpenMoodRecommender={() => setShowMoodRecommender(true)}
                     onOpenPlaylists={() => setShowPlaylistsModal(true)}
+                    onOpenBreathHoldTest={() => setShowBreathHoldModal(true)}
+                    onOpenFeatureInfo={setActiveFeatureGuideId}
                   />
                 </div>
               </div>
@@ -800,12 +729,14 @@ function MainApp() {
                 stats={userStats}
                 dailyGoalMinutes={settings.dailyGoalMinutes}
                 graceDayEnabled={settings.graceDayEnabled}
+                customTechniquesCount={customTechniques.length}
                 lungProfile={lungProfile}
                 breathHoldRecords={breathHoldRecords}
                 onUpdateLungProfile={handleUpdateLungProfile}
-                onSaveBreathHoldRecord={handleSaveBreathHoldRecord}
                 onDeleteBreathHoldRecord={handleDeleteBreathHoldRecord}
                 onStartRecommendedTechnique={handleStartRecommendedTechniqueById}
+                onOpenBreathHoldTest={() => setShowBreathHoldModal(true)}
+                onOpenFeatureInfo={setActiveFeatureGuideId}
                 onStartPractice={() => setActiveView('practice')}
                 onOpenPatternStudio={() => {
                   setEditingCustomTechnique(null);
@@ -814,6 +745,12 @@ function MainApp() {
               />
             </main>
           )}
+
+          <MobileBottomNav
+            activeView={activeView}
+            isZenDimmed={isZenDimmed}
+            onSelectView={setActiveView}
+          />
         </>
       )}
 
@@ -831,15 +768,18 @@ function MainApp() {
           setShowPatternStudio(true);
         }}
         onOpenPlaylists={() => setShowPlaylistsModal(true)}
+        onOpenBreathHoldTest={() => setShowBreathHoldModal(true)}
         onEnterFullscreen={enterFullscreenPractice}
         onOpenAuthModal={() => setShowAuthModal(true)}
         onDataRestored={handleDataRefresh}
       />
 
       {/* MOBILE / TABLET UNIFIED CONTROLS SHEET */}
-      {showMobileControls && (
+      {shouldRenderMobileControls && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-md p-0 sm:p-4"
+          className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-md p-0 sm:p-4 ${
+            isClosingMobileControls ? 'animate-backdrop-out pointer-events-none' : 'animate-backdrop-in'
+          }`}
           onClick={() => setShowMobileControls(false)}
           role="dialog"
           aria-modal="true"
@@ -849,14 +789,16 @@ function MainApp() {
             ref={mobileControlsRef}
             tabIndex={-1}
             onClick={e => e.stopPropagation()}
-            className="w-full sm:max-w-lg max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] p-5 animate-sheet-in focus:outline-none"
+            className={`w-full sm:max-w-lg max-h-[86dvh] overflow-y-auto no-scrollbar rounded-t-2xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] p-4 sm:p-5 focus:outline-none ${
+              isClosingMobileControls ? 'animate-sheet-out' : 'animate-sheet-in'
+            }`}
           >
-            <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-[var(--border-hairline)]">
+            <div className="flex items-center justify-between pb-2.5 sm:pb-3.5 mb-3 sm:mb-4 border-b border-[var(--border-hairline)]">
               <div>
-                <h2 className="text-base font-semibold text-[var(--ink-primary)]">
+                <h2 className="text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
                   Controls &amp; Audio
                 </h2>
-                <p className="text-xs text-[var(--ink-secondary)]">
+                <p className="text-[11px] sm:text-xs text-[var(--ink-secondary)]">
                   Customize soundscape, theme, and session mechanics
                 </p>
               </div>
@@ -864,7 +806,7 @@ function MainApp() {
                 type="button"
                 onClick={() => setShowMobileControls(false)}
                 aria-label="Close controls"
-                className="w-9 h-9 rounded-full bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center justify-center transition"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center justify-center transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -873,95 +815,106 @@ function MainApp() {
             <ControlsBento
               settings={settings}
               technique={currentTechnique}
+              isRunning={isRunning}
               onUpdateSettings={handleUpdateSettings}
+              onOpenFeatureInfo={setActiveFeatureGuideId}
               onDataResetOrImported={handleDataRefresh}
             />
           </div>
         </div>
       )}
 
-      {/* MODALS */}
-      {showAuthModal && (
-        <AuthModal
-          isOpen={showAuthModal}
-          onClose={() => setShowAuthModal(false)}
-          onDataRestored={handleDataRefresh}
-        />
-      )}
+      {/* MODALS (kept mounted for smooth symmetric entrance & exit animations) */}
+      <AuthModal
+        isOpen={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        onDataRestored={handleDataRefresh}
+      />
 
-      {showPatternStudio && (
-        <CustomPatternStudio
-          onClose={() => {
-            setShowPatternStudio(false);
-            setEditingCustomTechnique(null);
-          }}
-          onSavePattern={handleSaveCustomPattern}
-          existingCustoms={customTechniques}
-          builtInPresets={DEFAULT_TECHNIQUES}
-          initialEditingTechnique={editingCustomTechnique}
-          onDeletePattern={handleDeleteCustomPattern}
-        />
-      )}
+      <CustomPatternStudio
+        isOpen={showPatternStudio}
+        onClose={() => {
+          setShowPatternStudio(false);
+          setEditingCustomTechnique(null);
+        }}
+        onSavePattern={handleSaveCustomPattern}
+        existingCustoms={customTechniques}
+        builtInPresets={DEFAULT_TECHNIQUES}
+        initialEditingTechnique={editingCustomTechnique}
+        onDeletePattern={handleDeleteCustomPattern}
+      />
 
-      {showPlaylistsModal && (
-        <PlaylistsModal
-          isOpen={showPlaylistsModal}
-          playlists={allPlaylists}
-          techniques={allUnfilteredTechniques}
-          activePlaylistId={activePlaylist?.id}
-          onClose={() => setShowPlaylistsModal(false)}
-          onStartPlaylist={(pl) => {
-            startPlaylist(pl, true);
-            setActiveView('practice');
-          }}
-          onSaveCustomPlaylist={handleSaveCustomPlaylist}
-          onDeleteCustomPlaylist={handleDeleteCustomPlaylist}
-        />
-      )}
+      <PlaylistsModal
+        isOpen={showPlaylistsModal}
+        playlists={allPlaylists}
+        techniques={allUnfilteredTechniques}
+        activePlaylistId={activePlaylist?.id}
+        onClose={() => setShowPlaylistsModal(false)}
+        onStartPlaylist={(pl) => {
+          startPlaylist(pl, true);
+          setActiveView('practice');
+        }}
+        onSaveCustomPlaylist={handleSaveCustomPlaylist}
+        onDeleteCustomPlaylist={handleDeleteCustomPlaylist}
+        onOpenFeatureInfo={setActiveFeatureGuideId}
+      />
 
-      {showCycleConfig && (
-        <CycleConfigModal
-          technique={currentTechnique}
-          currentCycles={sessionTargetCycles}
-          onSetCycles={setTargetCycles}
-          onClose={() => setShowCycleConfig(false)}
-        />
-      )}
+      <CycleConfigModal
+        isOpen={showCycleConfig}
+        technique={currentTechnique}
+        currentCycles={sessionTargetCycles}
+        onSetCycles={setTargetCycles}
+        onClose={() => setShowCycleConfig(false)}
+      />
 
-      {showMoodRecommender && (
-        <MoodRecommenderModal
-          isOpen={showMoodRecommender}
-          techniques={allTechniques}
-          onClose={() => setShowMoodRecommender(false)}
-          onSelectAndStart={(tech, cycles, suggestedPreCheckIn) => {
-            if (suggestedPreCheckIn) {
-              setPreCheckIn(suggestedPreCheckIn);
-            }
-            selectTechnique(tech, cycles, true);
-            setActiveView('practice');
-          }}
-          onOpenInfoModal={(tech) => setInfoModalTechnique(tech)}
-        />
-      )}
+      <MoodRecommenderModal
+        isOpen={showMoodRecommender}
+        techniques={allTechniques}
+        onClose={() => setShowMoodRecommender(false)}
+        onSelectAndStart={(tech, cycles, suggestedPreCheckIn) => {
+          if (suggestedPreCheckIn) {
+            setPreCheckIn(suggestedPreCheckIn);
+          }
+          selectTechnique(tech, cycles, true);
+          setActiveView('practice');
+        }}
+        onOpenInfoModal={(tech) => setInfoModalTechnique(tech)}
+      />
 
-      {infoModalTechnique && (
-        <TechniqueInfoModal
-          technique={infoModalTechnique}
-          onClose={() => setInfoModalTechnique(null)}
-          onSelectAndStart={(tech, customCycles) => {
-            selectTechnique(tech, customCycles, true);
-            setActiveView('practice');
-          }}
-        />
-      )}
+      <TechniqueInfoModal
+        technique={infoModalTechnique}
+        onClose={() => setInfoModalTechnique(null)}
+        onSelectAndStart={(tech, customCycles) => {
+          selectTechnique(tech, customCycles, true);
+          setActiveView('practice');
+        }}
+      />
+
+      <BreathHoldTestModal
+        isOpen={showBreathHoldModal}
+        lungProfile={lungProfile}
+        onUpdateProfile={handleUpdateLungProfile}
+        onSaveRecord={handleSaveBreathHoldRecord}
+        onStartRecommendedTechnique={handleStartRecommendedTechniqueById}
+        onOpenFeatureInfo={setActiveFeatureGuideId}
+        onViewInsights={() => setActiveView('insights')}
+        onClose={() => setShowBreathHoldModal(false)}
+      />
+
+      <FeatureInfoModal
+        guideId={activeFeatureGuideId}
+        onClose={() => setActiveFeatureGuideId(null)}
+      />
     </div>
   );
 }
 
 export default function App() {
   return (
-    <AuthProvider>
-      <MainApp />
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <MainApp />
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

@@ -24,6 +24,9 @@ import { voiceEngine, VoiceCueOptions } from './voiceGuidanceEngine';
 class WebAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private analyser: AnalyserNode | null = null;
+  private freqData: Uint8Array<ArrayBuffer> | null = null;
+  private reactiveResult = { level: 0, low: 0, mid: 0, high: 0 };
   private ambientGain: GainNode | null = null;
   private somaticGain: GainNode | null = null;
   private airflowGain: GainNode | null = null;
@@ -39,11 +42,15 @@ class WebAudioEngine {
   private currentSomaticType: SomaticFrequencyType = 'none';
   private somaticOscillators: OscillatorNode[] = [];
   private somaticSubGains: GainNode[] = [];
+  private activeSomaticBus: GainNode | null = null;
+  private somaticPreviewTimerId: number | null = null;
+
+  // Ambient per-instance gain bus
+  private activeAmbientBus: GainNode | null = null;
 
   // Airflow biofeedback state
   private airflowSource: AudioBufferSourceNode | null = null;
   private airflowFilter: BiquadFilterNode | null = null;
-  private airflowPanner: StereoPannerNode | null = null;
 
   private isUnlocked = false;
   private isMuted = false;
@@ -89,10 +96,17 @@ class WebAudioEngine {
       const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new AudioContextClass();
 
-      // Master output node
+      // Master output node -> AnalyserNode -> Destination
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.setValueAtTime(0.85, this.ctx.currentTime);
-      this.masterGain.connect(this.ctx.destination);
+
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 128;
+      this.analyser.smoothingTimeConstant = 0.78;
+      this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+
+      this.masterGain.connect(this.analyser);
+      this.analyser.connect(this.ctx.destination);
 
       // Ambient soundscape bus
       this.ambientGain = this.ctx.createGain();
@@ -121,12 +135,67 @@ class WebAudioEngine {
     voiceEngine.unlock(this.ctx);
   }
 
+  /**
+   * Re-unlocks and resumes Web Audio & voice engine when returning from screen lock or background tab.
+   */
+  public resumeIfNeeded() {
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    } else if (!this.ctx) {
+      this.ensureRunning();
+    }
+    voiceEngine.unlock(this.ctx);
+  }
+
   public setMuted(muted: boolean) {
     this.isMuted = muted;
     voiceEngine.setMuted(muted);
     if (this.ctx && this.masterGain) {
       this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.85, this.ctx.currentTime, 0.03);
     }
+  }
+
+  /**
+   * Samples live Web Audio spectrum energy (0..1) across low/mid/high bands with zero per-frame allocations.
+   */
+  public getAudioReactiveData(): { level: number; low: number; mid: number; high: number } {
+    if (!this.analyser || !this.freqData || !this.ctx || this.ctx.state !== 'running' || this.isMuted) {
+      this.reactiveResult.level = 0;
+      this.reactiveResult.low = 0;
+      this.reactiveResult.mid = 0;
+      this.reactiveResult.high = 0;
+      return this.reactiveResult;
+    }
+
+    this.analyser.getByteFrequencyData(this.freqData);
+    const len = this.freqData.length;
+    if (len === 0) {
+      this.reactiveResult.level = 0;
+      this.reactiveResult.low = 0;
+      this.reactiveResult.mid = 0;
+      this.reactiveResult.high = 0;
+      return this.reactiveResult;
+    }
+
+    const lowEnd = Math.min(8, len);
+    const midEnd = Math.min(26, len);
+    let lowSum = 0;
+    let midSum = 0;
+    let highSum = 0;
+
+    for (let i = 0; i < lowEnd; i++) lowSum += this.freqData[i];
+    for (let i = lowEnd; i < midEnd; i++) midSum += this.freqData[i];
+    for (let i = midEnd; i < len; i++) highSum += this.freqData[i];
+
+    const low = lowEnd > 0 ? lowSum / (lowEnd * 255) : 0;
+    const mid = midEnd > lowEnd ? midSum / ((midEnd - lowEnd) * 255) : 0;
+    const high = len > midEnd ? highSum / ((len - midEnd) * 255) : 0;
+
+    this.reactiveResult.low = low;
+    this.reactiveResult.mid = mid;
+    this.reactiveResult.high = high;
+    this.reactiveResult.level = Math.min(1, low * 0.46 + mid * 0.38 + high * 0.16);
+    return this.reactiveResult;
   }
 
   /**
@@ -444,11 +513,31 @@ class WebAudioEngine {
    * 100% Procedural Web Audio Solfeggio & Harmonic Generator
    * =========================================================================
    */
+  public previewSomaticFrequency(type: SomaticFrequencyType, volume = 0.35) {
+    if (this.somaticPreviewTimerId !== null) {
+      window.clearTimeout(this.somaticPreviewTimerId);
+      this.somaticPreviewTimerId = null;
+    }
+    if (type === 'none') {
+      this.stopSomaticFrequency();
+      return;
+    }
+    this.setSomaticFrequency(type, volume);
+    this.somaticPreviewTimerId = window.setTimeout(() => {
+      this.somaticPreviewTimerId = null;
+      this.stopSomaticFrequency();
+    }, 1800);
+  }
+
   public setSomaticFrequency(type: SomaticFrequencyType, volume = 0.35) {
+    if (this.somaticPreviewTimerId !== null) {
+      window.clearTimeout(this.somaticPreviewTimerId);
+      this.somaticPreviewTimerId = null;
+    }
     this.ensureRunning();
     if (!this.ctx || !this.somaticGain) return;
 
-    // Smoothly stop existing somatic oscillators
+    // Smoothly stop existing somatic oscillators on their own isolated bus
     this.stopSomaticFrequency();
     this.currentSomaticType = type;
 
@@ -457,6 +546,12 @@ class WebAudioEngine {
     const now = this.ctx.currentTime;
     const clampedVol = Math.max(0, Math.min(1, volume));
     this.somaticGain.gain.setTargetAtTime(clampedVol, now, 0.05);
+
+    const sessionBus = this.ctx.createGain();
+    sessionBus.gain.setValueAtTime(0.0001, now);
+    sessionBus.gain.linearRampToValueAtTime(1.0, now + 0.08);
+    sessionBus.connect(this.somaticGain);
+    this.activeSomaticBus = sessionBus;
 
     const leftPan = this.createOptionalPanner(-0.75);
     const rightPan = this.createOptionalPanner(0.75);
@@ -481,16 +576,16 @@ class WebAudioEngine {
       const subGain = this.ctx.createGain();
       subGain.gain.setValueAtTime(0.18, now);
       subOsc.connect(subGain);
-      subGain.connect(this.somaticGain);
+      subGain.connect(sessionBus);
 
       if (leftPan && rightPan) {
         oscLeft.connect(leftPan);
-        leftPan.connect(this.somaticGain);
+        leftPan.connect(sessionBus);
         oscRight.connect(rightPan);
-        rightPan.connect(this.somaticGain);
+        rightPan.connect(sessionBus);
       } else {
-        oscLeft.connect(this.somaticGain);
-        oscRight.connect(this.somaticGain);
+        oscLeft.connect(sessionBus);
+        oscRight.connect(sessionBus);
       }
 
       [oscLeft, oscRight, subOsc].forEach(osc => osc.start(now));
@@ -517,7 +612,7 @@ class WebAudioEngine {
       const gainUpper = this.ctx.createGain();
       gainUpper.gain.setValueAtTime(0.1, now);
       oscUpper.connect(gainUpper);
-      gainUpper.connect(this.somaticGain);
+      gainUpper.connect(sessionBus);
 
       const oscLower = this.ctx.createOscillator();
       oscLower.type = 'sine';
@@ -525,16 +620,16 @@ class WebAudioEngine {
       const gainLower = this.ctx.createGain();
       gainLower.gain.setValueAtTime(0.18, now);
       oscLower.connect(gainLower);
-      gainLower.connect(this.somaticGain);
+      gainLower.connect(sessionBus);
 
       if (leftPan && rightPan) {
         oscLeft.connect(leftPan);
-        leftPan.connect(this.somaticGain);
+        leftPan.connect(sessionBus);
         oscRight.connect(rightPan);
-        rightPan.connect(this.somaticGain);
+        rightPan.connect(sessionBus);
       } else {
-        oscLeft.connect(this.somaticGain);
-        oscRight.connect(this.somaticGain);
+        oscLeft.connect(sessionBus);
+        oscRight.connect(sessionBus);
       }
 
       [oscLeft, oscRight, oscUpper, oscLower].forEach(osc => osc.start(now));
@@ -560,7 +655,7 @@ class WebAudioEngine {
       const gainSub = this.ctx.createGain();
       gainSub.gain.setValueAtTime(0.28, now);
       oscSub.connect(gainSub);
-      gainSub.connect(this.somaticGain);
+      gainSub.connect(sessionBus);
 
       const osc5th = this.ctx.createOscillator();
       osc5th.type = 'sine';
@@ -568,16 +663,16 @@ class WebAudioEngine {
       const gain5th = this.ctx.createGain();
       gain5th.gain.setValueAtTime(0.08, now);
       osc5th.connect(gain5th);
-      gain5th.connect(this.somaticGain);
+      gain5th.connect(sessionBus);
 
       if (leftPan && rightPan) {
         oscLeft.connect(leftPan);
-        leftPan.connect(this.somaticGain);
+        leftPan.connect(sessionBus);
         oscRight.connect(rightPan);
-        rightPan.connect(this.somaticGain);
+        rightPan.connect(sessionBus);
       } else {
-        oscLeft.connect(this.somaticGain);
-        oscRight.connect(this.somaticGain);
+        oscLeft.connect(sessionBus);
+        oscRight.connect(sessionBus);
       }
 
       [oscLeft, oscRight, oscSub, osc5th].forEach(osc => osc.start(now));
@@ -595,13 +690,15 @@ class WebAudioEngine {
   private stopSomaticFrequency() {
     const oscs = [...this.somaticOscillators];
     const gains = [...this.somaticSubGains];
+    const bus = this.activeSomaticBus;
     this.somaticOscillators = [];
     this.somaticSubGains = [];
+    this.activeSomaticBus = null;
 
-    if (oscs.length === 0) return;
-    if (this.ctx && this.somaticGain) {
+    if (oscs.length === 0 && !bus) return;
+    if (this.ctx && bus) {
       const now = this.ctx.currentTime;
-      this.somaticGain.gain.setTargetAtTime(0.0001, now, 0.04);
+      bus.gain.setTargetAtTime(0.0001, now, 0.04);
       window.setTimeout(() => {
         oscs.forEach(osc => {
           try {
@@ -618,6 +715,11 @@ class WebAudioEngine {
             // Ignore
           }
         });
+        try {
+          bus.disconnect();
+        } catch {
+          // Ignore
+        }
       }, 180);
       return;
     }
@@ -637,6 +739,11 @@ class WebAudioEngine {
         // Ignore
       }
     });
+    try {
+      bus?.disconnect();
+    } catch {
+      // Ignore
+    }
   }
 
   /**
@@ -759,13 +866,20 @@ class WebAudioEngine {
       return;
     }
 
+    const now = this.ctx.currentTime;
     const safeVol = Math.max(0, Math.min(1, volume));
-    this.ambientGain.gain.setValueAtTime(safeVol, this.ctx.currentTime);
+    this.ambientGain.gain.setTargetAtTime(safeVol, now, 0.05);
+
+    const sessionBus = this.ctx.createGain();
+    sessionBus.gain.setValueAtTime(0.0001, now);
+    sessionBus.gain.linearRampToValueAtTime(1.0, now + 0.08);
+    sessionBus.connect(this.ambientGain);
+    this.activeAmbientBus = sessionBus;
 
     if (type === 'brown-noise') {
-      this.startBrownNoise();
+      this.startBrownNoise(sessionBus);
     } else if (type === 'ocean-surge') {
-      this.startOceanSurge();
+      this.startOceanSurge(sessionBus);
     }
   }
 
@@ -779,18 +893,21 @@ class WebAudioEngine {
     const src = this.currentAmbientSource;
     const lfo = this.ambientLfo;
     const filter = this.ambientFilter;
+    const bus = this.activeAmbientBus;
     this.currentAmbientSource = null;
     this.ambientLfo = null;
     this.ambientFilter = null;
+    this.activeAmbientBus = null;
 
-    if (!src && !lfo && !filter) return;
+    if (!src && !lfo && !filter && !bus) return;
 
-    if (this.ctx && this.ambientGain) {
-      this.ambientGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
+    if (this.ctx && bus) {
+      bus.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
       window.setTimeout(() => {
         try { src?.stop(); src?.disconnect(); } catch { /* ignore */ }
         try { lfo?.stop(); lfo?.disconnect(); } catch { /* ignore */ }
         try { filter?.disconnect(); } catch { /* ignore */ }
+        try { bus.disconnect(); } catch { /* ignore */ }
       }, 200);
       return;
     }
@@ -798,10 +915,11 @@ class WebAudioEngine {
     try { src?.stop(); src?.disconnect(); } catch { /* ignore */ }
     try { lfo?.stop(); lfo?.disconnect(); } catch { /* ignore */ }
     try { filter?.disconnect(); } catch { /* ignore */ }
+    try { bus?.disconnect(); } catch { /* ignore */ }
   }
 
-  private startBrownNoise() {
-    if (!this.ctx || !this.ambientGain) return;
+  private startBrownNoise(destinationBus: GainNode) {
+    if (!this.ctx) return;
     const buffer = this.getBrownNoiseBuffer();
     if (!buffer) return;
 
@@ -815,15 +933,15 @@ class WebAudioEngine {
     filter.Q.value = 1.0;
 
     source.connect(filter);
-    filter.connect(this.ambientGain);
+    filter.connect(destinationBus);
     source.start();
 
     this.currentAmbientSource = source;
     this.ambientFilter = filter;
   }
 
-  private startOceanSurge() {
-    if (!this.ctx || !this.ambientGain) return;
+  private startOceanSurge(destinationBus: GainNode) {
+    if (!this.ctx) return;
     const buffer = this.getBrownNoiseBuffer();
     if (!buffer) return;
 
@@ -847,7 +965,7 @@ class WebAudioEngine {
     lfoGain.connect(filter.frequency);
 
     source.connect(filter);
-    filter.connect(this.ambientGain);
+    filter.connect(destinationBus);
 
     source.start();
     lfo.start();

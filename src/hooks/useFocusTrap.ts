@@ -27,6 +27,11 @@ export function useFocusTrap(
     const focusTimer = window.setTimeout(() => {
       if (!container) return;
       if (container.contains(document.activeElement)) return;
+      const autoFocusTarget = container.querySelector<HTMLElement>('[data-autofocus="true"]');
+      if (autoFocusTarget && autoFocusTarget.offsetParent !== null) {
+        autoFocusTarget.focus();
+        return;
+      }
       const focusables = Array.from(
         container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
       ).filter(el => el.offsetParent !== null || el === document.activeElement);

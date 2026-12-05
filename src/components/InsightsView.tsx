@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import {
   BreathHoldRecord,
-  BreathHoldTestMode,
+  FeatureGuideId,
   LungProfile,
   UserStats,
 } from '../types/breathwork';
@@ -15,21 +15,23 @@ import {
   computeEnhancedAnalytics,
   evaluateAchievements,
   getLast14DaysActivity,
-  loadCustomTechniques
 } from '../utils/storage';
 import { BentoSection } from './BentoSection';
-import { BreathHoldLab } from './BreathHoldLab';
+import { BreathHoldTracker } from './BreathHoldTracker';
+import { InfoTriggerButton } from './FeatureInfoModal';
 
 interface InsightsViewProps {
   stats: UserStats;
   dailyGoalMinutes: number;
   graceDayEnabled: boolean;
+  customTechniquesCount: number;
   lungProfile: LungProfile;
   breathHoldRecords: BreathHoldRecord[];
   onUpdateLungProfile: (profile: LungProfile) => void;
-  onSaveBreathHoldRecord: (mode: BreathHoldTestMode, durationSeconds: number, notes?: string) => BreathHoldRecord;
   onDeleteBreathHoldRecord: (id: string) => void;
   onStartRecommendedTechnique: (techniqueId: string) => void;
+  onOpenBreathHoldTest: () => void;
+  onOpenFeatureInfo: (id: FeatureGuideId) => void;
   onStartPractice: () => void;
   onOpenPatternStudio: () => void;
 }
@@ -38,12 +40,14 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   stats,
   dailyGoalMinutes,
   graceDayEnabled,
+  customTechniquesCount,
   lungProfile,
   breathHoldRecords,
   onUpdateLungProfile,
-  onSaveBreathHoldRecord,
   onDeleteBreathHoldRecord,
   onStartRecommendedTechnique,
+  onOpenBreathHoldTest,
+  onOpenFeatureInfo,
   onStartPractice,
   onOpenPatternStudio,
 }) => {
@@ -69,8 +73,8 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
     [stats.history]
   );
   const achievements = useMemo(
-    () => evaluateAchievements(stats, loadCustomTechniques().length),
-    [stats]
+    () => evaluateAchievements(stats, customTechniquesCount),
+    [stats, customTechniquesCount]
   );
 
   const unlockedCount = achievements.filter(a => a.unlocked).length;
@@ -100,23 +104,24 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4">
+    <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-3 sm:py-6 space-y-2.5 sm:space-y-4">
       {/* Top KPI + Daily Goal Ring Bento Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] p-3.5 sm:p-5 flex items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] mb-1">
-              <span>Today&apos;s Goal</span>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+        <div className="rounded-xl sm:rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] p-2.5 sm:p-5 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1 text-[11px] sm:text-xs text-[var(--ink-secondary)] mb-0.5 sm:mb-1">
+              <span className="truncate">Today&apos;s Goal</span>
+              <InfoTriggerButton guideId="daily-goal-grace" onOpen={onOpenFeatureInfo} size="xs" />
             </div>
-            <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-[var(--ink-primary)]">
-              {goalProgress.todayMinutes}m <span className="text-xs font-normal text-[var(--ink-muted)]">/ {goalProgress.goalMinutes}m</span>
+            <div className="text-base sm:text-2xl font-bold font-mono tabular-nums text-[var(--ink-primary)]">
+              {goalProgress.todayMinutes}m <span className="text-[11px] sm:text-xs font-normal text-[var(--ink-muted)]">/ {goalProgress.goalMinutes}m</span>
             </div>
-            <div className="text-[11px] text-[var(--accent-ink)] mt-0.5">
+            <div className="text-[10.5px] sm:text-[11px] text-[var(--accent-ink)] mt-0.5">
               {goalProgress.goalMet ? 'Daily goal met' : `${goalProgress.pct}% of target`}
             </div>
           </div>
 
-          <svg width="56" height="56" viewBox="0 0 56 56" className="shrink-0 -rotate-90" aria-hidden="true">
+          <svg viewBox="0 0 56 56" className="w-10 h-10 sm:w-14 sm:h-14 shrink-0 -rotate-90" aria-hidden="true">
             <circle
               cx="28"
               cy="28"
@@ -140,15 +145,18 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
           </svg>
         </div>
 
-        <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] p-3.5 sm:p-5">
-          <div className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] mb-1">
-            <Flame className="w-4 h-4 text-[var(--contrast)] shrink-0" />
-            <span className="truncate">Day Streak</span>
+        <div className="rounded-xl sm:rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] p-2.5 sm:p-5">
+          <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs text-[var(--ink-secondary)] mb-0.5 sm:mb-1">
+            <span className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+              <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--contrast)] shrink-0" />
+              <span className="truncate">Day Streak</span>
+            </span>
+            <InfoTriggerButton guideId="daily-goal-grace" onOpen={onOpenFeatureInfo} size="xs" />
           </div>
-          <div className="text-xl sm:text-3xl font-bold font-mono tabular-nums text-[var(--ink-primary)]">
+          <div className="text-lg sm:text-3xl font-bold font-mono tabular-nums text-[var(--ink-primary)]">
             {stats.currentStreak}
           </div>
-          <div className="text-[11px] text-[var(--ink-muted)] flex items-center gap-1 mt-0.5">
+          <div className="text-[10.5px] sm:text-[11px] text-[var(--ink-muted)] flex items-center gap-1 mt-0.5">
             <ShieldCheck className="w-3 h-3 text-[var(--teal)] shrink-0" />
             <span className="truncate">
               {graceDayEnabled
@@ -160,44 +168,46 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] p-3.5 sm:p-5">
-          <div className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] mb-1">
-            <Clock className="w-4 h-4 text-[var(--accent)] shrink-0" />
+        <div className="rounded-xl sm:rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] p-2.5 sm:p-5">
+          <div className="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs text-[var(--ink-secondary)] mb-0.5 sm:mb-1">
+            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--accent)] shrink-0" />
             <span className="truncate">Mindful Time</span>
           </div>
-          <div className="text-xl sm:text-3xl font-bold font-mono tabular-nums text-[var(--ink-primary)]">
+          <div className="text-lg sm:text-3xl font-bold font-mono tabular-nums text-[var(--ink-primary)]">
             {formatTime(stats.totalMinutes)}
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] p-3.5 sm:p-5">
-          <div className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] mb-1">
-            <Activity className="w-4 h-4 text-[var(--teal)] shrink-0" />
+        <div className="rounded-xl sm:rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] p-2.5 sm:p-5">
+          <div className="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs text-[var(--ink-secondary)] mb-0.5 sm:mb-1">
+            <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--teal)] shrink-0" />
             <span className="truncate">Sessions</span>
           </div>
-          <div className="text-xl sm:text-3xl font-bold font-mono tabular-nums text-[var(--ink-primary)]">
+          <div className="text-lg sm:text-3xl font-bold font-mono tabular-nums text-[var(--ink-primary)]">
             {stats.totalSessions}
           </div>
         </div>
       </div>
 
-      {/* Collapsible Bento: Breath Hold Test & Lung Conditioning Lab */}
+      {/* Collapsible Bento: Respiratory Capacity & Lung Health Tracker */}
       <BentoSection
         id="insights-breath-hold"
-        title="Breath Hold & Lung Health Lab"
-        subtitle="BOLT CO₂ tolerance, Max Hold endurance & demographic reference norms"
+        title="Breath Hold & Lung Health Tracker"
+        subtitle="BOLT CO₂ tolerance, Max Hold progression & demographic norms"
         countLabel={`${breathHoldRecords.length} test${breathHoldRecords.length === 1 ? '' : 's'}`}
         icon={<HeartPulse className="w-4 h-4" />}
         isOpen={openSections.breathHold}
         onToggle={() => toggle('breathHold')}
+        rightSlot={<InfoTriggerButton guideId="breath-hold" onOpen={onOpenFeatureInfo} size="xs" />}
       >
-        <BreathHoldLab
+        <BreathHoldTracker
           lungProfile={lungProfile}
           records={breathHoldRecords}
           onUpdateProfile={onUpdateLungProfile}
-          onSaveRecord={onSaveBreathHoldRecord}
           onDeleteRecord={onDeleteBreathHoldRecord}
           onStartRecommendedTechnique={onStartRecommendedTechnique}
+          onOpenTestModal={onOpenBreathHoldTest}
+          onOpenFeatureInfo={onOpenFeatureInfo}
         />
       </BentoSection>
 
@@ -210,11 +220,12 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         icon={<Sparkles className="w-4 h-4" />}
         isOpen={openSections.effectiveness}
         onToggle={() => toggle('effectiveness')}
+        rightSlot={<InfoTriggerButton guideId="pre-post-checkin" onOpen={onOpenFeatureInfo} size="xs" />}
       >
         <div className="pt-2">
           {effectivenessList.length === 0 ? (
             <div className="p-4 rounded-xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] text-xs text-[var(--ink-secondary)] leading-relaxed">
-              Tap the quick 1–5 rating at the end of a practice session to discover which breathwork patterns shift your nervous system state the most.
+              Rate how you feel with 1–5 stars (or Same / Worse) at the end of a practice session to discover which breathwork patterns shift your nervous system state the most.
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -228,7 +239,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                       {item.techniqueName}
                     </span>
                     <span className="text-xs font-mono tabular-nums font-bold text-[var(--accent-ink)] shrink-0">
-                      {item.avgPostScore}/5
+                      {item.avgPostScore} ★
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)] font-mono tabular-nums">
@@ -522,9 +533,13 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                       </div>
                       {record.checkIn ? (
                         <div className="text-[11px] font-mono tabular-nums text-[var(--teal)] capitalize">
-                          {record.checkIn.scoreAfter}/5 {record.checkIn.dimension}
+                          {record.checkIn.feelingStatus === 'worse'
+                            ? `Worse · ${record.checkIn.dimension}`
+                            : record.checkIn.feelingStatus === 'same'
+                              ? `Same · ${record.checkIn.dimension}`
+                              : `${record.checkIn.scoreAfter}★ ${record.checkIn.dimension}`}
                           {typeof record.checkIn.delta === 'number'
-                            ? ` (${record.checkIn.delta >= 0 ? `+${record.checkIn.delta}` : record.checkIn.delta})`
+                            ? ` (${record.checkIn.delta > 0 ? `+${record.checkIn.delta}` : record.checkIn.delta})`
                             : ''}
                         </div>
                       ) : (record.holdSeconds ?? 0) > 0 ? (

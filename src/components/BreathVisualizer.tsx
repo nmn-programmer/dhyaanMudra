@@ -1,11 +1,13 @@
 /**
  * High-Performance HTML5 Canvas 2D Breath Visualizer
+ * - Dual visualizer modes: 'fluid-orb' (Luminous Organic Sphere) & 'minimal-rings' (Zen Rings)
  * - Dual theme calibrated: Botanical Green Dark & Sage Daylight
  * - 0% CPU/GPU consumption when paused, completed, or hidden
  * - Compositor-only ambient stage halo (pre-smoothed gradient + transform/opacity; zero animating blur filter)
  */
 
 import React, { useEffect, useRef } from 'react';
+import { audioEngine } from '../audio/audioEngine';
 import { BreathPhaseType, NervousSystemTarget, ThemeMode, VisualizerMode } from '../types/breathwork';
 
 interface BreathVisualizerProps {
@@ -58,6 +60,21 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
     currentRadius: 100,
     holdOscillationTime: 0,
     rotAngle: 0,
+    rotAngleOuter: Math.random() * Math.PI * 2,
+    rotAngleInner: Math.random() * Math.PI * 2,
+    rotVelOuter: (Math.random() > 0.5 ? 1 : -1) * (0.26 + Math.random() * 0.24),
+    rotVelInner: (Math.random() > 0.5 ? 1 : -1) * (0.32 + Math.random() * 0.28),
+    targetRotVelOuter: 0.35,
+    targetRotVelInner: -0.4,
+    directionShiftTimer: 4 + Math.random() * 5,
+    crestDriftTime: 0,
+    crestSeedA: Math.random() * Math.PI * 2,
+    crestSeedB: Math.random() * Math.PI * 2,
+    crestSeedC: Math.random() * Math.PI * 2,
+    smoothedLevel: 0,
+    smoothedLow: 0,
+    smoothedMid: 0,
+    smoothedHigh: 0,
   });
 
   useEffect(() => {
@@ -106,6 +123,32 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
     const easeInOutCubic = (t: number) =>
       t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
+    const getPalette = (activeTheme: ThemeMode, currentTarget: NervousSystemTarget) => {
+      const isLight = activeTheme === 'light';
+      if (currentTarget === 'coherence') {
+        return {
+          stroke: isLight ? 'rgba(15, 118, 110, 0.58)' : 'rgba(94, 234, 212, 0.62)',
+          orbCore: isLight ? 'rgba(13, 148, 136, 0.32)' : 'rgba(45, 212, 191, 0.36)',
+          orbMid: isLight ? 'rgba(15, 118, 110, 0.18)' : 'rgba(20, 184, 166, 0.20)',
+          orbRim: isLight ? 'rgba(13, 148, 136, 0.52)' : 'rgba(94, 234, 212, 0.55)',
+        };
+      }
+      if (currentTarget === 'energy') {
+        return {
+          stroke: isLight ? 'rgba(180, 83, 9, 0.52)' : 'rgba(252, 211, 77, 0.58)',
+          orbCore: isLight ? 'rgba(217, 119, 6, 0.28)' : 'rgba(245, 158, 11, 0.34)',
+          orbMid: isLight ? 'rgba(180, 83, 9, 0.15)' : 'rgba(217, 119, 6, 0.18)',
+          orbRim: isLight ? 'rgba(194, 65, 12, 0.48)' : 'rgba(251, 191, 36, 0.52)',
+        };
+      }
+      return {
+        stroke: isLight ? 'rgba(4, 120, 87, 0.55)' : 'rgba(110, 231, 183, 0.58)',
+        orbCore: isLight ? 'rgba(4, 120, 87, 0.30)' : 'rgba(16, 185, 129, 0.36)',
+        orbMid: isLight ? 'rgba(5, 150, 105, 0.16)' : 'rgba(52, 211, 153, 0.18)',
+        orbRim: isLight ? 'rgba(4, 120, 87, 0.52)' : 'rgba(110, 231, 183, 0.56)',
+      };
+    };
+
     const drawFrame = (timeNow: number, scheduleNext: boolean) => {
       const dt = Math.min((timeNow - stateRef.current.lastTime) / 1000, 0.1);
       stateRef.current.lastTime = timeNow;
@@ -135,9 +178,8 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
       const cx = width / 2;
       const cy = height / 2;
       const maxCanvasBound = Math.min(width, height);
-      const safeRadiusLimit = maxCanvasBound * 0.47;
-      const baseMinR = maxCanvasBound * 0.20;
-      const baseMaxR = maxCanvasBound * 0.375;
+      const baseMinR = maxCanvasBound * 0.21;
+      const baseMaxR = maxCanvasBound * 0.39;
 
       let expansion = 0.0;
       const easedProgress = easeInOutCubic(Math.max(0, Math.min(1, progress)));
@@ -164,65 +206,150 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
         expansion = 0.35;
       }
 
-      const desiredR = baseMinR + (baseMaxR - baseMinR) * Math.max(0, expansion);
-      if (!stateRef.current.isRunning) {
-        stateRef.current.currentRadius = desiredR;
+      // Live Web Audio reactivity (0% overhead when paused)
+      const st = stateRef.current;
+      if (st.isRunning && !prefersReducedMotion) {
+        const audio = audioEngine.getAudioReactiveData();
+        const blend = Math.min(1, dt * 12);
+        st.smoothedLevel += (audio.level - st.smoothedLevel) * blend;
+        st.smoothedLow += (audio.low - st.smoothedLow) * blend;
+        st.smoothedMid += (audio.mid - st.smoothedMid) * blend;
+        st.smoothedHigh += (audio.high - st.smoothedHigh) * blend;
       } else {
-        stateRef.current.currentRadius +=
-          (desiredR - stateRef.current.currentRadius) * Math.min(1, dt * 10);
-      }
-      if (!prefersReducedMotion && stateRef.current.isRunning) {
-        stateRef.current.rotAngle += dt * 0.28;
+        st.smoothedLevel *= 0.85;
+        st.smoothedLow *= 0.85;
+        st.smoothedMid *= 0.85;
+        st.smoothedHigh *= 0.85;
       }
 
-      const r = stateRef.current.currentRadius;
+      const audioRBoost = prefersReducedMotion ? 0 : st.smoothedLow * maxCanvasBound * 0.024;
+      const desiredR = baseMinR + (baseMaxR - baseMinR) * Math.max(0, expansion) + audioRBoost;
+      if (!st.isRunning) {
+        st.currentRadius = desiredR;
+      } else {
+        st.currentRadius += (desiredR - st.currentRadius) * Math.min(1, dt * 10);
+      }
+
+      if (!prefersReducedMotion && st.isRunning) {
+        st.rotAngle += dt * 0.28;
+        st.directionShiftTimer -= dt;
+        if (st.directionShiftTimer <= 0) {
+          st.directionShiftTimer = 4.2 + Math.random() * 5.8;
+          const dirOuter = Math.random() > 0.5 ? 1 : -1;
+          const dirInner = Math.random() > 0.35 ? -dirOuter : dirOuter;
+          st.targetRotVelOuter = dirOuter * (0.2 + Math.random() * 0.5);
+          st.targetRotVelInner = dirInner * (0.24 + Math.random() * 0.58);
+        }
+
+        const audioSpinMult = 1 + st.smoothedLevel * 1.4;
+        st.rotVelOuter += (st.targetRotVelOuter - st.rotVelOuter) * Math.min(1, dt * 1.05);
+        st.rotVelInner += (st.targetRotVelInner - st.rotVelInner) * Math.min(1, dt * 1.05);
+        st.rotAngleOuter += dt * st.rotVelOuter * audioSpinMult;
+        st.rotAngleInner += dt * st.rotVelInner * audioSpinMult;
+        st.crestDriftTime += dt * (0.9 + st.smoothedMid * 1.25);
+      }
+
+      const r = st.currentRadius;
 
       // Compositor-only ambient stage halo
       if (ambientGlowRef.current) {
-        const glowScale = prefersReducedMotion ? 1 : 0.9 + expansion * 0.24;
-        const glowOpacity = stateRef.current.isRunning
-          ? (activeTheme === 'light' ? 0.55 + expansion * 0.25 : 0.45 + expansion * 0.35)
+        const glowScale = prefersReducedMotion
+          ? 1
+          : 0.9 + expansion * 0.24 + st.smoothedLevel * 0.1;
+        const glowOpacity = st.isRunning
+          ? (activeTheme === 'light' ? 0.55 + expansion * 0.25 : 0.45 + expansion * 0.35) +
+            st.smoothedLevel * 0.14
           : 0.32;
         ambientGlowRef.current.style.transform = `translate3d(0,0,0) scale(${glowScale.toFixed(3)})`;
-        ambientGlowRef.current.style.opacity = `${glowOpacity.toFixed(2)}`;
+        ambientGlowRef.current.style.opacity = `${Math.min(1, glowOpacity).toFixed(2)}`;
       }
 
       ctx.clearRect(0, 0, width, height);
+      const palette = getPalette(activeTheme, currentTarget);
 
-      const isLight = activeTheme === 'light';
+      if (mode === 'fluid-orb') {
+        // Organic Fluid Breathing Orb with audio-reactive multi-harmonic crests & troughs
+        const outerGrad = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r * 1.24);
+        outerGrad.addColorStop(0, palette.orbCore);
+        outerGrad.addColorStop(0.62, palette.orbMid);
+        outerGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
 
-      // Theme-calibrated Zen Ring colors
-      let ringColor = isLight ? 'rgba(4, 120, 87, 0.55)' : 'rgba(110, 231, 183, 0.58)';
-
-      if (currentTarget === 'coherence') {
-        ringColor = isLight ? 'rgba(15, 118, 110, 0.58)' : 'rgba(94, 234, 212, 0.62)';
-      } else if (currentTarget === 'energy') {
-        ringColor = isLight ? 'rgba(180, 83, 9, 0.52)' : 'rgba(252, 211, 77, 0.58)';
-      }
-
-      const ringsCount = 5;
-      const ringStep = r / ringsCount;
-
-      for (let i = 1; i <= ringsCount; i++) {
-        const curR = ringStep * i;
-        ctx.strokeStyle = ringColor;
-        ctx.lineWidth = i === ringsCount ? 2.4 : 1.25;
-        ctx.globalAlpha = 0.25 + (i / ringsCount) * 0.65;
-
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(i % 2 === 0 ? stateRef.current.rotAngle : -stateRef.current.rotAngle * 0.75);
-        if (i % 2 === 1) {
-          ctx.setLineDash([8, 12]);
-        } else {
-          ctx.setLineDash([]);
-        }
+        ctx.fillStyle = outerGrad;
         ctx.beginPath();
-        ctx.arc(0, 0, curR, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        ctx.arc(cx, cy, r * 1.24, 0, Math.PI * 2);
+        ctx.fill();
+
+        const baseWaveAmp = prefersReducedMotion
+          ? 0
+          : r * (0.024 + st.smoothedLevel * 0.062);
+        const tDrift = st.crestDriftTime;
+        const layerSpecs = [
+          { scale: 1.0, angle: st.rotAngleOuter, fill: palette.orbMid, stroke: palette.orbRim, lineWidth: 2.0 + st.smoothedMid * 2.2, freqSign: 1 },
+          { scale: 0.85, angle: st.rotAngleInner, fill: palette.orbCore, stroke: palette.stroke, lineWidth: 1.45 + st.smoothedLow * 1.4, freqSign: -1 },
+          { scale: 0.70, angle: st.rotAngleOuter * 0.65 - st.rotAngleInner * 0.45, fill: palette.orbCore, stroke: palette.stroke, lineWidth: 1.0 + st.smoothedHigh * 1.2, freqSign: 1 },
+        ];
+
+        const steps = 112;
+        for (let lIdx = 0; lIdx < layerSpecs.length; lIdx++) {
+          const spec = layerSpecs[lIdx];
+          const layerR = r * spec.scale;
+          const layerOffset = lIdx * 1.45;
+          ctx.beginPath();
+          for (let s = 0; s <= steps; s++) {
+            const theta = (s / steps) * Math.PI * 2;
+            const w1 =
+              Math.sin(theta * 3 + spec.angle * 1.15 + st.crestSeedA + layerOffset) *
+              (0.42 + 0.34 * Math.sin(tDrift * 0.68 + lIdx));
+            const w2 =
+              Math.sin(theta * 5 - spec.angle * 1.65 * spec.freqSign + tDrift * 0.72 + st.crestSeedB) *
+              (0.32 + st.smoothedLow * 0.58);
+            const w3 =
+              Math.cos(theta * 7 + spec.angle * 0.92 - tDrift * 1.05 + st.crestSeedC) *
+              (0.22 + st.smoothedMid * 0.65);
+            const w4 =
+              Math.sin(theta * 11 - spec.angle * 2.05 + tDrift * 1.5 + layerOffset) *
+              (0.11 + st.smoothedHigh * 0.58);
+
+            const mod = (w1 + w2 + w3 + w4) * baseWaveAmp;
+            const px = cx + Math.cos(theta) * (layerR + mod);
+            const py = cy + Math.sin(theta) * (layerR + mod);
+            if (s === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+
+          ctx.fillStyle = spec.fill;
+          ctx.fill();
+          ctx.strokeStyle = spec.stroke;
+          ctx.lineWidth = spec.lineWidth;
+          ctx.stroke();
+        }
+      } else {
+        // Geometric Concentric Zen Rings
+        const ringsCount = 5;
+        const ringStep = r / ringsCount;
+
+        for (let i = 1; i <= ringsCount; i++) {
+          const curR = ringStep * i;
+          ctx.strokeStyle = palette.stroke;
+          ctx.lineWidth = i === ringsCount ? 2.4 : 1.25;
+          ctx.globalAlpha = 0.25 + (i / ringsCount) * 0.65;
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(i % 2 === 0 ? stateRef.current.rotAngle : -stateRef.current.rotAngle * 0.75);
+          if (i % 2 === 1) {
+            ctx.setLineDash([8, 12]);
+          } else {
+            ctx.setLineDash([]);
+          }
+          ctx.beginPath();
+          ctx.arc(0, 0, curR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
       }
-      ctx.globalAlpha = 1;
 
       if (scheduleNext && isVisible && stateRef.current.isRunning) {
         animFrameRef.current = requestAnimationFrame(renderLoop);
@@ -285,8 +412,8 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
           : 'radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.34) 0%, rgba(5, 150, 105, 0.14) 40%, transparent 72%)';
 
   const sizeClasses = isFullscreen
-    ? 'w-[min(60vh,86vw)] max-w-[540px]'
-    : 'w-[min(43vh,78vw)] sm:w-[min(46vh,72vw)] max-w-[440px]';
+    ? 'w-[min(52vh,78vw)] sm:w-[min(58vh,86vw)] [@media(max-height:540px)]:w-[min(44vh,62vw)] max-w-[540px]'
+    : 'w-[min(35vh,66vw)] sm:w-[min(44vh,68vw)] [@media(max-height:540px)]:w-[min(33vh,46vw)] max-w-[420px]';
 
   return (
     <div
@@ -296,7 +423,7 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
       <div
         ref={ambientGlowRef}
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-12 sm:-inset-20 rounded-full will-change-transform z-0 transition-opacity duration-500"
+        className="pointer-events-none absolute -inset-10 sm:-inset-20 rounded-full will-change-transform z-0 transition-opacity duration-500"
         style={{
           background: stageGlowGradient,
           opacity: isRunning ? 0.65 : 0.35,
@@ -309,9 +436,9 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
       />
 
       {/* Centered HUD Overlay */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none text-center px-6 z-20">
+      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none text-center px-4 sm:px-5 z-20">
         {phaseSubLabel && (
-          <span className="text-[11px] sm:text-xs tracking-wide text-[var(--ink-secondary)] font-medium mb-1 max-w-[230px] sm:max-w-[280px] truncate transition-opacity duration-200">
+          <span className="text-[10.5px] sm:text-xs [@media(max-height:500px)]:hidden tracking-wide text-[var(--ink-secondary)] font-medium mb-0.5 sm:mb-1 max-w-[200px] sm:max-w-[280px] truncate transition-opacity duration-200">
             {phaseSubLabel}
           </span>
         )}
@@ -319,8 +446,8 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
         <h2
           className={`font-serif-display font-semibold tracking-tight text-[var(--ink-primary)] transition-all duration-200 ${
             isFullscreen
-              ? 'text-2xl sm:text-4xl md:text-5xl mb-2'
-              : 'text-xl sm:text-2xl md:text-3xl mb-1.5'
+              ? 'text-xl sm:text-4xl md:text-5xl [@media(max-height:540px)]:text-xl mb-1 sm:mb-2'
+              : 'text-lg sm:text-2xl md:text-3xl [@media(max-height:540px)]:text-base mb-0.5 sm:mb-1.5'
           }`}
           style={{ textWrap: 'balance' }}
         >
@@ -332,13 +459,13 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
             <span
               className={`font-light font-mono tabular-nums tracking-tight text-[var(--ink-primary)] ${
                 isFullscreen
-                  ? 'text-5xl sm:text-6xl md:text-7xl'
-                  : 'text-4xl sm:text-5xl md:text-6xl'
+                  ? 'text-4xl sm:text-6xl md:text-7xl [@media(max-height:540px)]:text-3xl'
+                  : 'text-3xl sm:text-5xl md:text-6xl [@media(max-height:540px)]:text-2xl'
               }`}
             >
               {remainingPhaseSeconds <= 0 ? '0' : Math.ceil(remainingPhaseSeconds)}
             </span>
-            <span className="text-xs sm:text-sm text-[var(--ink-muted)] font-mono">s</span>
+            <span className="text-[11px] sm:text-sm text-[var(--ink-muted)] font-mono">s</span>
           </div>
         )}
 
@@ -346,7 +473,7 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
           <button
             type="button"
             onClick={onSkipPrep}
-            className="mt-3 pointer-events-auto min-h-[36px] px-4 py-1.5 rounded-full bg-[var(--surface)]/90 border border-[var(--border-strong)] text-xs font-medium text-[var(--accent-ink)] hover:bg-[var(--surface-active)] transition-all active:scale-95 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            className="mt-2 sm:mt-3 pointer-events-auto min-h-[28px] sm:min-h-[34px] px-3 sm:px-4 py-0.5 sm:py-1 rounded-full bg-[var(--surface)]/92 border border-[var(--border-strong)] text-[11px] sm:text-xs font-medium text-[var(--accent-ink)] hover:bg-[var(--surface-active)] transition-all active:scale-95 shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
             Start Now
           </button>
@@ -356,7 +483,7 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
           <button
             type="button"
             onClick={onOpenCycleConfig}
-            className="mt-3 pointer-events-auto min-h-[36px] flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[var(--surface)]/85 hover:bg-[var(--surface-hover)] border border-[var(--border-hairline)] text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] font-mono tabular-nums transition-all active:scale-95 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            className="mt-1.5 sm:mt-3 pointer-events-auto min-h-[26px] sm:min-h-[36px] flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-0.5 sm:py-1 rounded-full bg-[var(--surface)]/88 hover:bg-[var(--surface-hover)] border border-[var(--border-hairline)] text-[11px] sm:text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] font-mono tabular-nums transition-all active:scale-95 shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             title="Configure target cycles"
           >
             <span>Cycle</span>

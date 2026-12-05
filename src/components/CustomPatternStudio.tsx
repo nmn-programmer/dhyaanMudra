@@ -18,6 +18,7 @@ import {
   Technique,
 } from '../types/breathwork';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { loadCustomTechniques, saveCustomTechniques } from '../utils/storage';
 
 interface CustomPatternStudioProps {
@@ -64,6 +65,7 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
   onDeletePattern,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
+  const { shouldRender, isClosing } = useAnimatedPresence(isOpen, 190);
   useFocusTrap(isOpen, modalRef, onClose);
 
   const [editingId, setEditingId] = useState<string | null>(
@@ -93,6 +95,7 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
   }, [existingCustoms]);
 
   useEffect(() => {
+    if (!isOpen) return;
     if (initialEditingTechnique) {
       setEditingId(initialEditingTechnique.id);
       setName(initialEditingTechnique.name);
@@ -100,10 +103,17 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
       setTarget(initialEditingTechnique.target);
       setDefaultCycles(initialEditingTechnique.defaultCycles || 6);
       setSteps(initialEditingTechnique.steps.map(s => ({ ...s })));
+    } else {
+      setEditingId(null);
+      setName('');
+      setSubtitle('');
+      setTarget('coherence');
+      setDefaultCycles(6);
+      setSteps(DEFAULT_STEPS.map(s => ({ ...s })));
     }
-  }, [initialEditingTechnique]);
+  }, [isOpen, initialEditingTechnique]);
 
-  if (!isOpen) return null;
+  if (!shouldRender) return null;
 
   const totalCycleSeconds = Number(
     steps.reduce((acc, s) => acc + s.duration, 0).toFixed(1)
@@ -255,7 +265,9 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-5 bg-[var(--scrim)] backdrop-blur-md"
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-5 bg-[var(--scrim)] backdrop-blur-md ${
+        isClosing ? 'animate-backdrop-out pointer-events-none' : 'animate-backdrop-in'
+      }`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -264,21 +276,23 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="w-full max-w-xl max-h-[92dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] p-5 sm:p-7 relative flex flex-col justify-between animate-sheet-in focus:outline-none"
+        className={`w-full max-w-xl max-h-[90dvh] overflow-y-auto no-scrollbar rounded-t-2xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] p-3.5 sm:p-7 relative flex flex-col justify-between focus:outline-none ${
+          isClosing ? 'animate-sheet-out' : 'animate-sheet-in'
+        }`}
         onClick={e => e.stopPropagation()}
       >
         <div>
           {/* Header */}
-          <div className="flex items-center justify-between pb-4 mb-4 border-b border-[var(--border-hairline)]">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center text-[var(--accent)]">
-                <Sliders className="w-5 h-5" />
+          <div className="flex items-center justify-between pb-3 mb-3 sm:pb-4 sm:mb-4 border-b border-[var(--border-hairline)]">
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center text-[var(--accent)]">
+                <Sliders className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <div>
-                <h2 className="text-lg font-semibold text-[var(--ink-primary)]">
+                <h2 className="text-base sm:text-lg font-semibold text-[var(--ink-primary)]">
                   {editingId ? 'Edit Custom Rhythm' : 'Custom Pattern Studio'}
                 </h2>
-                <p className="text-xs text-[var(--ink-secondary)]">
+                <p className="text-[11px] sm:text-xs text-[var(--ink-secondary)]">
                   Clone any preset, fine-tune half-second precision, or add micro-inhales
                 </p>
               </div>
@@ -287,9 +301,9 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close pattern studio"
-              className="w-10 h-10 rounded-full bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center justify-center transition"
+              className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center justify-center transition shrink-0"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
           </div>
 
@@ -419,11 +433,11 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
                 </span>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5 sm:space-y-2">
                 {steps.map((step, idx) => (
                   <div
                     key={idx}
-                    className={`p-3 rounded-2xl border flex items-center justify-between gap-2 ${getPhaseClasses(step.type)}`}
+                    className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border flex items-center justify-between gap-1.5 sm:gap-2 ${getPhaseClasses(step.type)}`}
                   >
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       <span className="w-6 h-6 rounded-lg bg-[var(--surface)] text-[var(--ink-primary)] flex items-center justify-center font-mono tabular-nums text-xs font-bold shrink-0">
@@ -539,7 +553,7 @@ export const CustomPatternStudio: React.FC<CustomPatternStudioProps> = ({
 
             <button
               type="submit"
-              className="w-full min-h-[46px] py-3 rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] shadow-[var(--shadow-cta)]"
+              className="w-full min-h-[40px] sm:min-h-[46px] py-2.5 sm:py-3 rounded-xl sm:rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] shadow-[var(--shadow-cta)]"
             >
               <Save className="w-4 h-4" />
               <span>{editingId ? 'Save Updated Rhythm & Practice' : 'Save & Begin Practice'}</span>

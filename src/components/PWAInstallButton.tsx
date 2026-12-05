@@ -1,10 +1,15 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Download, Share, X, Check } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const { isInstallable, isInstalled, isIOS, promptInstall } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const guideRef = useRef<HTMLDivElement>(null);
+  const { shouldRender, isClosing } = useAnimatedPresence(showIOSGuide, 190);
+  useFocusTrap(showIOSGuide, guideRef, () => setShowIOSGuide(false));
 
   if (isInstalled) {
     if (compact) return null;
@@ -43,13 +48,22 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         <span>Install</span>
       </button>
 
-      {showIOSGuide && (
+      {shouldRender && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--scrim)] backdrop-blur-sm"
+          className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--scrim)] backdrop-blur-sm ${
+            isClosing ? 'animate-backdrop-out pointer-events-none' : 'animate-backdrop-in'
+          }`}
           onClick={() => setShowIOSGuide(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Install Dhyaan Mudra guide"
         >
           <div
-            className="w-full max-w-sm rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] p-6 text-[var(--ink-primary)] shadow-2xl relative animate-sheet-in"
+            ref={guideRef}
+            tabIndex={-1}
+            className={`w-full max-w-sm rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] p-6 text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] relative focus:outline-none ${
+              isClosing ? 'animate-sheet-out' : 'animate-sheet-in'
+            }`}
             onClick={e => e.stopPropagation()}
           >
             <button

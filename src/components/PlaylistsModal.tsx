@@ -5,7 +5,6 @@ import {
   ArrowUp,
   CheckCircle2,
   ChevronDown,
-  ChevronUp,
   Clock,
   Edit3,
   Layers,
@@ -20,12 +19,15 @@ import {
 } from 'lucide-react';
 import {
   BreathworkPlaylist,
+  FeatureGuideId,
   PlaylistCategory,
   PlaylistStage,
   Technique,
 } from '../types/breathwork';
 import { estimatePlaylistDurationSeconds } from '../data/playlists';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
+import { InfoTriggerButton } from './FeatureInfoModal';
 
 interface PlaylistsModalProps {
   isOpen: boolean;
@@ -36,6 +38,7 @@ interface PlaylistsModalProps {
   onStartPlaylist: (playlist: BreathworkPlaylist) => void;
   onSaveCustomPlaylist: (playlist: BreathworkPlaylist) => void;
   onDeleteCustomPlaylist: (id: string) => void;
+  onOpenFeatureInfo?: (id: FeatureGuideId) => void;
 }
 
 const CATEGORY_FILTERS: { id: 'all' | PlaylistCategory; label: string }[] = [
@@ -57,8 +60,10 @@ export const PlaylistsModal: React.FC<PlaylistsModalProps> = ({
   onStartPlaylist,
   onSaveCustomPlaylist,
   onDeleteCustomPlaylist,
+  onOpenFeatureInfo,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
+  const { shouldRender, isClosing } = useAnimatedPresence(isOpen, 190);
   useFocusTrap(isOpen, modalRef, onClose);
 
   const [selectedCategory, setSelectedCategory] = useState<'all' | PlaylistCategory>('all');
@@ -95,7 +100,7 @@ export const PlaylistsModal: React.FC<PlaylistsModalProps> = ({
     return playlists.filter(p => p.category === selectedCategory);
   }, [playlists, selectedCategory]);
 
-  if (!isOpen) return null;
+  if (!shouldRender) return null;
 
   const formatDuration = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -199,7 +204,9 @@ export const PlaylistsModal: React.FC<PlaylistsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-md p-0 sm:p-4"
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-md p-0 sm:p-4 ${
+        isClosing ? 'animate-backdrop-out pointer-events-none' : 'animate-backdrop-in'
+      }`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -209,35 +216,40 @@ export const PlaylistsModal: React.FC<PlaylistsModalProps> = ({
         ref={modalRef}
         tabIndex={-1}
         onClick={e => e.stopPropagation()}
-        className="w-full sm:max-w-3xl max-h-[92dvh] sm:max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] p-5 sm:p-7 flex flex-col gap-5 animate-sheet-in focus:outline-none"
+        className={`w-full sm:max-w-3xl max-h-[90dvh] sm:max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-2xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] p-3.5 sm:p-7 flex flex-col gap-3.5 sm:gap-5 focus:outline-none ${
+          isClosing ? 'animate-sheet-out' : 'animate-sheet-in'
+        }`}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 pb-4 border-b border-[var(--border-hairline)]">
+        <div className="flex items-start justify-between gap-2.5 sm:gap-4 pb-3 sm:pb-4 border-b border-[var(--border-hairline)]">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-ink)] mb-1">
-              <ListMusic className="w-4 h-4 text-[var(--accent)]" />
+            <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-[var(--accent-ink)] mb-0.5 sm:mb-1">
+              <ListMusic className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--accent)]" />
               <span>Session Stacks &amp; Guided Flows</span>
+              {onOpenFeatureInfo && (
+                <InfoTriggerButton guideId="stacks" onOpen={onOpenFeatureInfo} size="xs" />
+              )}
             </div>
-            <h2 className="text-xl sm:text-2xl font-serif-display font-bold text-[var(--ink-primary)]">
+            <h2 className="text-lg sm:text-2xl font-serif-display font-bold text-[var(--ink-primary)]">
               {mode === 'builder'
                 ? editingPlaylistId
                   ? 'Edit Custom Breathwork Stack'
                   : 'Build Custom Breathwork Stack'
                 : 'Curated Multi-Stage Stacks'}
             </h2>
-            <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-1">
+            <p className="text-[11px] sm:text-sm text-[var(--ink-secondary)] mt-0.5 sm:mt-1">
               {mode === 'builder'
                 ? 'Chain 2 to 5 protocols in sequence with gentle chime transitions between stages.'
                 : 'Physiologically ordered sequences combining complementary protocols for complete nervous-system arcs.'}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {mode === 'browse' ? (
               <button
                 type="button"
                 onClick={openNewBuilder}
-                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[var(--shadow-cta)] transition"
+                className="min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 shadow-[var(--shadow-cta)] transition"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span className="whitespace-nowrap">Build Flow</span>
@@ -246,7 +258,7 @@ export const PlaylistsModal: React.FC<PlaylistsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setMode('browse')}
-                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--surface-active)] text-[var(--ink-primary)] text-xs font-semibold transition"
+                className="min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--surface-active)] text-[var(--ink-primary)] text-[11px] sm:text-xs font-semibold transition"
               >
                 Back to Presets
               </button>
@@ -256,9 +268,9 @@ export const PlaylistsModal: React.FC<PlaylistsModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close playlists modal"
-              className="w-10 h-10 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center justify-center transition"
+              className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center justify-center transition"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
           </div>
         </div>
@@ -450,7 +462,7 @@ export const PlaylistsModal: React.FC<PlaylistsModalProps> = ({
 
             <button
               type="submit"
-              className="w-full min-h-[46px] py-3 rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-[var(--shadow-cta)] transition"
+              className="w-full min-h-[40px] sm:min-h-[46px] py-2.5 sm:py-3 rounded-xl sm:rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-[var(--shadow-cta)] transition"
             >
               <Sparkles className="w-4 h-4" />
               <span>{editingPlaylistId ? 'Save Changes to Stack' : 'Save Breathwork Stack'}</span>
@@ -516,18 +528,19 @@ export const PlaylistsModal: React.FC<PlaylistsModalProps> = ({
                       }`}
                     >
                       {/* Top summary row */}
-                      <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                         <button
                           type="button"
                           onClick={() => setExpandedId(isExpanded ? null : pl.id)}
+                          aria-expanded={isExpanded}
                           className="flex-1 text-left min-w-0"
                         >
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--accent-ink)] font-semibold">
+                            <span className="text-[10px] sm:text-[11px] font-mono uppercase tracking-wider text-[var(--accent-ink)] font-semibold">
                               {pl.category}
                             </span>
                             <span aria-hidden="true" className="text-[var(--ink-muted)]">·</span>
-                            <span className="text-[11px] font-mono tabular-nums text-[var(--ink-muted)]">
+                            <span className="text-[10px] sm:text-[11px] font-mono tabular-nums text-[var(--ink-muted)]">
                               {pl.stages.length} stages · ~{formatDuration(totalSecs)}
                             </span>
                             {pl.intensity === 'intense' && (
@@ -535,37 +548,37 @@ export const PlaylistsModal: React.FC<PlaylistsModalProps> = ({
                             )}
                           </div>
 
-                          <h3 className="text-base sm:text-lg font-serif-display font-bold text-[var(--ink-primary)] mt-0.5 flex items-center gap-2">
+                          <h3 className="text-sm sm:text-lg font-serif-display font-bold text-[var(--ink-primary)] mt-0.5 flex items-center gap-2">
                             <span>{pl.name}</span>
-                            {isExpanded ? (
-                              <ChevronUp className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
-                            ) : (
-                              <ChevronDown className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
-                            )}
+                            <ChevronDown
+                              className={`w-4 h-4 text-[var(--ink-muted)] shrink-0 transition-transform duration-200 ease-apple ${
+                                isExpanded ? 'rotate-180 text-[var(--accent)]' : ''
+                              }`}
+                            />
                           </h3>
-                          <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-0.5">
+                          <p className="text-[11px] sm:text-sm text-[var(--ink-secondary)] mt-0.5">
                             {pl.subtitle}
                           </p>
                         </button>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                           {pl.isCustom && (
                             <>
                               <button
                                 type="button"
                                 onClick={() => openEditBuilder(pl)}
                                 aria-label={`Edit ${pl.name}`}
-                                className="h-10 w-10 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center justify-center"
+                                className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center justify-center"
                               >
-                                <Edit3 className="w-4 h-4" />
+                                <Edit3 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => onDeleteCustomPlaylist(pl.id)}
                                 aria-label={`Delete ${pl.name}`}
-                                className="h-10 w-10 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-muted)] hover:text-rose-500 flex items-center justify-center"
+                                className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-muted)] hover:text-rose-500 flex items-center justify-center"
                               >
-                                <Trash2 className="w-4 h-4" />
+                                <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                               </button>
                             </>
                           )}
@@ -575,117 +588,119 @@ export const PlaylistsModal: React.FC<PlaylistsModalProps> = ({
                               onStartPlaylist(pl);
                               onClose();
                             }}
-                            className="h-10 px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-[var(--shadow-cta)] transition active:scale-95 whitespace-nowrap"
+                            className="h-8 sm:h-10 px-3 sm:px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 shadow-[var(--shadow-cta)] transition active:scale-95 whitespace-nowrap"
                           >
-                            <Play className="w-3.5 h-3.5 fill-current" />
+                            <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current" />
                             <span>Start Sequence</span>
                           </button>
                         </div>
                       </div>
 
-                      {/* Expanded Clinical Guide & Stage Timeline */}
-                      {isExpanded && (
-                        <div className="px-4 pb-4 pt-3 border-t border-[var(--border-hairline)] space-y-4">
-                          {/* Stage Timeline */}
-                          <div className="space-y-2">
-                            <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--ink-muted)]">
-                              Stage Progression
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                              {pl.stages.map((st, sIdx) => {
-                                const tech = techniqueById.get(st.techniqueId);
-                                const stSecs = tech
-                                  ? Math.round(
-                                      tech.steps.reduce((acc, s) => acc + s.duration, 0) * st.cycles
-                                    )
-                                  : 0;
-                                return (
-                                  <div
-                                    key={sIdx}
-                                    className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] space-y-1"
-                                  >
-                                    <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[var(--accent-ink)]">
-                                      <span>Stage {sIdx + 1}</span>
-                                      <span>{st.cycles}c · {formatDuration(stSecs)}</span>
+                      {/* Smooth CSS Grid Accordion Clinical Guide & Stage Timeline */}
+                      <div className="bento-accordion" data-open={isExpanded}>
+                        <div className="bento-accordion-inner">
+                          <div className="px-4 pb-4 pt-3 border-t border-[var(--border-hairline)] space-y-4">
+                            {/* Stage Timeline */}
+                            <div className="space-y-2">
+                              <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--ink-muted)]">
+                                Stage Progression
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                {pl.stages.map((st, sIdx) => {
+                                  const tech = techniqueById.get(st.techniqueId);
+                                  const stSecs = tech
+                                    ? Math.round(
+                                        tech.steps.reduce((acc, s) => acc + s.duration, 0) * st.cycles
+                                      )
+                                    : 0;
+                                  return (
+                                    <div
+                                      key={sIdx}
+                                      className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] space-y-1"
+                                    >
+                                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[var(--accent-ink)]">
+                                        <span>Stage {sIdx + 1}</span>
+                                        <span>{st.cycles}c · {formatDuration(stSecs)}</span>
+                                      </div>
+                                      <div className="text-xs sm:text-sm font-semibold text-[var(--ink-primary)] truncate">
+                                        {tech?.name || st.techniqueId}
+                                      </div>
+                                      {st.transitionNote && (
+                                        <p className="text-[11px] text-[var(--ink-secondary)] leading-relaxed">
+                                          {st.transitionNote}
+                                        </p>
+                                      )}
                                     </div>
-                                    <div className="text-xs sm:text-sm font-semibold text-[var(--ink-primary)] truncate">
-                                      {tech?.name || st.techniqueId}
-                                    </div>
-                                    {st.transitionNote && (
-                                      <p className="text-[11px] text-[var(--ink-secondary)] leading-relaxed">
-                                        {st.transitionNote}
-                                      </p>
-                                    )}
-                                  </div>
-                                );
-                              })}
+                                  );
+                                })}
+                              </div>
                             </div>
+
+                            {/* Benefits + Why It Works */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] space-y-2">
+                                <div className="text-xs font-semibold text-[var(--accent-ink)] flex items-center gap-1.5">
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent)]" />
+                                  <span>Key Benefits</span>
+                                </div>
+                                <ul className="space-y-1.5 text-xs text-[var(--ink-secondary)]">
+                                  {pl.benefits.map((b, bIdx) => (
+                                    <li key={bIdx} className="flex items-start gap-2">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] mt-1.5 shrink-0" />
+                                      <span className="leading-relaxed">{b}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+
+                              <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] space-y-2">
+                                <div className="text-xs font-semibold text-[var(--ink-primary)] flex items-center gap-1.5">
+                                  <Sparkles className="w-3.5 h-3.5 text-[var(--teal)]" />
+                                  <span>Why This Sequence Works</span>
+                                </div>
+                                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                                  {pl.whyItWorks}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* When & Stomach Guidance */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                              <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)]">
+                                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)] mb-1">
+                                  <Clock className="w-3 h-3 text-[var(--accent)]" />
+                                  <span>When to Use</span>
+                                </div>
+                                <p className="text-[var(--ink-primary)] leading-relaxed">{pl.whenToUse}</p>
+                              </div>
+                              <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)]">
+                                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)] mb-1">
+                                  <Utensils className="w-3 h-3 text-[var(--teal)]" />
+                                  <span>Stomach &amp; Timing</span>
+                                </div>
+                                <p className="text-[var(--ink-primary)] leading-relaxed">{pl.stomachNote}</p>
+                              </div>
+                            </div>
+
+                            {/* Caution Advisory */}
+                            {pl.whoShouldAvoid && pl.whoShouldAvoid.length > 0 && (
+                              <div className="p-3 rounded-xl bg-[var(--contrast-soft)] border border-[var(--contrast)]/35 flex items-start gap-2.5 text-xs">
+                                <AlertTriangle className="w-4 h-4 text-[var(--contrast)] shrink-0 mt-0.5" />
+                                <div className="space-y-1">
+                                  <span className="font-semibold text-[var(--contrast)] block">
+                                    Who Should Avoid or Modify
+                                  </span>
+                                  {pl.whoShouldAvoid.map((w, wIdx) => (
+                                    <p key={wIdx} className="text-[var(--ink-primary)] leading-relaxed">
+                                      {w}
+                                    </p>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
                           </div>
-
-                          {/* Benefits + Why It Works */}
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] space-y-2">
-                              <div className="text-xs font-semibold text-[var(--accent-ink)] flex items-center gap-1.5">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent)]" />
-                                <span>Key Benefits</span>
-                              </div>
-                              <ul className="space-y-1.5 text-xs text-[var(--ink-secondary)]">
-                                {pl.benefits.map((b, bIdx) => (
-                                  <li key={bIdx} className="flex items-start gap-2">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] mt-1.5 shrink-0" />
-                                    <span className="leading-relaxed">{b}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-
-                            <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] space-y-2">
-                              <div className="text-xs font-semibold text-[var(--ink-primary)] flex items-center gap-1.5">
-                                <Sparkles className="w-3.5 h-3.5 text-[var(--teal)]" />
-                                <span>Why This Sequence Works</span>
-                              </div>
-                              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                                {pl.whyItWorks}
-                              </p>
-                            </div>
-                          </div>
-
-                          {/* When & Stomach Guidance */}
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                            <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)]">
-                              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)] mb-1">
-                                <Clock className="w-3 h-3 text-[var(--accent)]" />
-                                <span>When to Use</span>
-                              </div>
-                              <p className="text-[var(--ink-primary)] leading-relaxed">{pl.whenToUse}</p>
-                            </div>
-                            <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)]">
-                              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)] mb-1">
-                                <Utensils className="w-3 h-3 text-[var(--teal)]" />
-                                <span>Stomach &amp; Timing</span>
-                              </div>
-                              <p className="text-[var(--ink-primary)] leading-relaxed">{pl.stomachNote}</p>
-                            </div>
-                          </div>
-
-                          {/* Caution Advisory */}
-                          {pl.whoShouldAvoid && pl.whoShouldAvoid.length > 0 && (
-                            <div className="p-3 rounded-xl bg-[var(--contrast-soft)] border border-[var(--contrast)]/35 flex items-start gap-2.5 text-xs">
-                              <AlertTriangle className="w-4 h-4 text-[var(--contrast)] shrink-0 mt-0.5" />
-                              <div className="space-y-1">
-                                <span className="font-semibold text-[var(--contrast)] block">
-                                  Who Should Avoid or Modify
-                                </span>
-                                {pl.whoShouldAvoid.map((w, wIdx) => (
-                                  <p key={wIdx} className="text-[var(--ink-primary)] leading-relaxed">
-                                    {w}
-                                  </p>
-                                ))}
-                              </div>
-                            </div>
-                          )}
                         </div>
-                      )}
+                      </div>
                     </div>
                   );
                 })}
