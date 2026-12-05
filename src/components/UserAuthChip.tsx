@@ -99,7 +99,7 @@ export const UserAuthChip: React.FC<UserAuthChipProps> = ({
       } else {
         setBackupStatus({
           type: 'err',
-          text: 'Invalid backup file. Choose a Dhyaan Mudra JSON file.',
+          text: 'Invalid backup file. Choose a Dhyaanmudra. JSON file.',
         });
       }
       window.setTimeout(() => setBackupStatus(null), 4500);

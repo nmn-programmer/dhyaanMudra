@@ -41,7 +41,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
             ? 'min-h-[38px] px-3 py-1.5 bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border-hairline)] text-[var(--ink-primary)] text-xs'
             : 'px-4 py-2 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs sm:text-sm'
         }`}
-        title="Install Dhyaan Mudra for offline practice"
+        title="Install Dhyaanmudra. for offline practice"
         aria-label="Install App"
       >
         <Download className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
@@ -56,7 +56,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
           onClick={() => setShowIOSGuide(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="Install Dhyaan Mudra guide"
+          aria-label="Install Dhyaanmudra. guide"
         >
           <div
             ref={guideRef}
@@ -80,7 +80,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
                 <Download className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-semibold text-base">Install Dhyaan Mudra</h3>
+                <h3 className="font-semibold text-base">Install Dhyaanmudra.</h3>
                 <p className="text-xs text-[var(--ink-secondary)]">For offline fullscreen practice</p>
               </div>
             </div>

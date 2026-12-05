@@ -91,7 +91,7 @@ export const HamburgerDrawer: React.FC<HamburgerDrawerProps> = ({
             <div className="flex items-center gap-2 sm:gap-2.5">
               <DhyaanMudraLogo size={28} className="rounded-lg sm:rounded-xl" />
               <span className="font-serif-display text-base sm:text-lg font-bold text-[var(--ink-primary)] whitespace-nowrap">
-                Dhyaan Mudra
+                Dhyaanmudra.
               </span>
             </div>
             <button

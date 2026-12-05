@@ -4,16 +4,18 @@ import { AppView } from '../types/breathwork';
 interface UseZenModeOptions {
   isRunning: boolean;
   activeView: AppView;
+  enabled?: boolean;
   delayMs?: number;
 }
 
 /**
- * Manages idle Zen Mode state: collapses side columns and chrome smoothly
- * after inactivity during active breathwork practice, waking immediately on input.
+ * Manages idle Smart Dimming / Zen Mode state: collapses side columns and fades
+ * surroundings smoothly after inactivity during active breathwork practice, waking immediately on input.
  */
 export function useZenMode({
   isRunning,
   activeView,
+  enabled = true,
   delayMs = 4000,
 }: UseZenModeOptions) {
   const [isZenDimmed, setIsZenDimmed] = useState(false);
@@ -29,15 +31,15 @@ export function useZenMode({
       window.clearTimeout(zenTimerRef.current);
       zenTimerRef.current = null;
     }
-    if (isRunning && activeView === 'practice') {
+    if (enabled && isRunning && activeView === 'practice') {
       zenTimerRef.current = window.setTimeout(() => {
         setIsZenDimmed(true);
       }, delayMs);
     }
-  }, [isRunning, activeView, delayMs]);
+  }, [enabled, isRunning, activeView, delayMs]);
 
   useEffect(() => {
-    if (isRunning && activeView === 'practice') {
+    if (enabled && isRunning && activeView === 'practice') {
       resetZenTimer();
       const handleWake = () => resetZenTimer();
       window.addEventListener('mousemove', handleWake, { passive: true });
@@ -60,7 +62,7 @@ export function useZenMode({
       zenTimerRef.current = null;
     }
     return undefined;
-  }, [isRunning, activeView, resetZenTimer]);
+  }, [enabled, isRunning, activeView, resetZenTimer]);
 
   return { isZenDimmed, resetZenTimer };
 }

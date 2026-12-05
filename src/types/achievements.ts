@@ -22,7 +22,7 @@ export const ACHIEVEMENT_DEFINITIONS: Omit<Achievement, 'currentValue' | 'unlock
     id: 'first_breath',
     title: 'First Awakening',
     subtitle: 'Completed 1st Session',
-    description: 'Began your conscious breathwork journey with Dhyaan Mudra.',
+    description: 'Began your conscious breathwork journey with Dhyaanmudra.',
     category: 'mastery',
     icon: 'Sparkles',
     tier: 'bronze',

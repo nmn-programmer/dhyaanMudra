@@ -24,6 +24,7 @@ interface BreathVisualizerProps {
   target: NervousSystemTarget;
   themeMode: ThemeMode;
   isFullscreen?: boolean;
+  isZenDimmed?: boolean;
   onOpenCycleConfig?: () => void;
   onSkipPrep?: () => void;
 }
@@ -42,6 +43,7 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
   target,
   themeMode,
   isFullscreen = false,
+  isZenDimmed = false,
   onOpenCycleConfig,
   onSkipPrep,
 }) => {
@@ -77,15 +79,17 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
     smoothedHigh: 0,
   });
 
+  const effectivePaletteTheme: ThemeMode = isZenDimmed ? 'dark' : themeMode;
+
   useEffect(() => {
     stateRef.current.phase = phase;
     stateRef.current.phaseProgress = phaseProgress;
     stateRef.current.liveProgressRef = liveProgressRef;
     stateRef.current.target = target;
     stateRef.current.visualizerMode = visualizerMode;
-    stateRef.current.themeMode = themeMode;
+    stateRef.current.themeMode = effectivePaletteTheme;
     stateRef.current.isRunning = isRunning;
-  }, [phase, phaseProgress, liveProgressRef, target, visualizerMode, themeMode, isRunning]);
+  }, [phase, phaseProgress, liveProgressRef, target, visualizerMode, effectivePaletteTheme, isRunning]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -395,9 +399,9 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('resize', resizeCanvas);
     };
-  }, [isRunning, visualizerMode, target, themeMode]);
+  }, [isRunning, visualizerMode, target, effectivePaletteTheme]);
 
-  const isLight = themeMode === 'light';
+  const isLight = effectivePaletteTheme === 'light';
   const stageGlowGradient =
     target === 'coherence'
       ? isLight
@@ -415,9 +419,15 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
     ? 'w-[min(52vh,78vw)] sm:w-[min(58vh,86vw)] [@media(max-height:540px)]:w-[min(44vh,62vw)] max-w-[540px]'
     : 'w-[min(35vh,66vw)] sm:w-[min(44vh,68vw)] [@media(max-height:540px)]:w-[min(33vh,46vw)] max-w-[420px]';
 
+  const hudPrimaryText = isZenDimmed ? 'text-[#e6f1ec]' : 'text-[var(--ink-primary)]';
+  const hudSecondaryText = isZenDimmed ? 'text-[#9ab6a8]' : 'text-[var(--ink-secondary)]';
+  const hudMutedText = isZenDimmed ? 'text-[#739283]' : 'text-[var(--ink-muted)]';
+
   return (
     <div
-      className={`relative aspect-square ${sizeClasses} flex items-center justify-center my-auto transition-transform duration-300 ease-apple`}
+      className={`relative aspect-square ${sizeClasses} flex items-center justify-center my-auto transition-all duration-[1800ms] ease-out ${
+        isZenDimmed ? 'opacity-80' : 'opacity-100'
+      }`}
     >
       {/* Pre-smoothed GPU-only Ambient Halo (no animating CSS blur) */}
       <div
@@ -438,13 +448,13 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
       {/* Centered HUD Overlay */}
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none text-center px-4 sm:px-5 z-20">
         {phaseSubLabel && (
-          <span className="text-[10.5px] sm:text-xs [@media(max-height:500px)]:hidden tracking-wide text-[var(--ink-secondary)] font-medium mb-0.5 sm:mb-1 max-w-[200px] sm:max-w-[280px] truncate transition-opacity duration-200">
+          <span className={`text-[10.5px] sm:text-xs [@media(max-height:500px)]:hidden tracking-wide ${hudSecondaryText} font-medium mb-0.5 sm:mb-1 max-w-[200px] sm:max-w-[280px] truncate transition-colors duration-700`}>
             {phaseSubLabel}
           </span>
         )}
 
         <h2
-          className={`font-serif-display font-semibold tracking-tight text-[var(--ink-primary)] transition-all duration-200 ${
+          className={`font-serif-display font-semibold tracking-tight ${hudPrimaryText} transition-colors duration-700 ${
             isFullscreen
               ? 'text-xl sm:text-4xl md:text-5xl [@media(max-height:540px)]:text-xl mb-1 sm:mb-2'
               : 'text-lg sm:text-2xl md:text-3xl [@media(max-height:540px)]:text-base mb-0.5 sm:mb-1.5'
@@ -457,7 +467,7 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
         {isRunning && phase !== 'complete' && (
           <div className="flex items-baseline gap-1 mt-0.5">
             <span
-              className={`font-light font-mono tabular-nums tracking-tight text-[var(--ink-primary)] ${
+              className={`font-light font-mono tabular-nums tracking-tight ${hudPrimaryText} transition-colors duration-700 ${
                 isFullscreen
                   ? 'text-4xl sm:text-6xl md:text-7xl [@media(max-height:540px)]:text-3xl'
                   : 'text-3xl sm:text-5xl md:text-6xl [@media(max-height:540px)]:text-2xl'
@@ -465,7 +475,7 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
             >
               {remainingPhaseSeconds <= 0 ? '0' : Math.ceil(remainingPhaseSeconds)}
             </span>
-            <span className="text-[11px] sm:text-sm text-[var(--ink-muted)] font-mono">s</span>
+            <span className={`text-[11px] sm:text-sm ${hudMutedText} font-mono transition-colors duration-700`}>s</span>
           </div>
         )}
 
@@ -483,11 +493,15 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
           <button
             type="button"
             onClick={onOpenCycleConfig}
-            className="mt-1.5 sm:mt-3 pointer-events-auto min-h-[26px] sm:min-h-[36px] flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-0.5 sm:py-1 rounded-full bg-[var(--surface)]/88 hover:bg-[var(--surface-hover)] border border-[var(--border-hairline)] text-[11px] sm:text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] font-mono tabular-nums transition-all active:scale-95 shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            className={`mt-1.5 sm:mt-3 pointer-events-auto min-h-[26px] sm:min-h-[36px] flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-0.5 sm:py-1 rounded-full border font-mono tabular-nums transition-all active:scale-95 shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] text-[11px] sm:text-xs ${
+              isZenDimmed
+                ? 'bg-black/65 border-white/15 text-[#9ab6a8]'
+                : 'bg-[var(--surface)]/88 hover:bg-[var(--surface-hover)] border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
             title="Configure target cycles"
           >
             <span>Cycle</span>
-            <span className="text-[var(--ink-primary)] font-semibold">{cycleCount}</span>
+            <span className={`${hudPrimaryText} font-semibold`}>{cycleCount}</span>
             <span>/</span>
             <span>{totalCycles > 0 ? totalCycles : '∞'}</span>
           </button>

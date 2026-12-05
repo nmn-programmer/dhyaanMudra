@@ -72,6 +72,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   stereoBinauralEnabled: true,
   dailyGoalMinutes: 10,
   graceDayEnabled: true,
+  smartDimmingEnabled: true,
 };
 
 const DEFAULT_STATS: UserStats = {
@@ -164,6 +165,9 @@ export function sanitizeSettings(raw: Partial<AppSettings> | Record<string, unkn
     graceDayEnabled: typeof parsed.graceDayEnabled === 'boolean'
       ? parsed.graceDayEnabled
       : DEFAULT_SETTINGS.graceDayEnabled,
+    smartDimmingEnabled: typeof parsed.smartDimmingEnabled === 'boolean'
+      ? parsed.smartDimmingEnabled
+      : DEFAULT_SETTINGS.smartDimmingEnabled,
   };
 }
 
@@ -927,7 +931,8 @@ export function computeCheckInEffectiveness(
 
 export function exportAllDataAsJSON(): string {
   const exportPayload = {
-    app: 'Dhyaan Mudra',
+    app: 'Dhyaanmudra.',
+    appVersion: '2.5.0',
     schemaVersion: 3,
     exportTimestamp: Date.now(),
     exportDate: new Date().toISOString(),

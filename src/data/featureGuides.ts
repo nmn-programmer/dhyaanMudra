@@ -79,11 +79,11 @@ export const FEATURE_GUIDES: Record<FeatureGuideId, FeatureGuideEntry> = {
     tagline: 'Quantify which rhythms genuinely shift your nervous system',
     category: 'Progress & Safety',
     whatItIs:
-      'An optional 1-to-5 star check-in (plus quick "Same" and "Worse" buttons) before and after practice across Calm, Focus, or Energized dimensions.',
+      'An optional 1-to-5 star check-in across Calm, Focus, Energized, Same, or Worse states before and after practice.',
     howItHelps:
       'Builds a personal "What Works Best for You" ranking inside Insights showing your average shift per protocol, including honest feedback when a pattern felt unchanged or uncomfortable.',
     bestTiming:
-      'Rate once before pressing Play and once on the completion card to spot personal patterns over 5–10 sessions.',
+      'Pick how you feel and rate 1–5 stars before pressing Play, then rate again on the completion card to spot personal patterns over 5–10 sessions.',
     whenToAvoid:
       'Collapse or skip whenever ratings feel analytical or distracting from pure meditative presence.',
   },
@@ -294,6 +294,20 @@ export const FEATURE_GUIDES: Record<FeatureGuideId, FeatureGuideEntry> = {
       'Recommended ON for beginners, evening sleep practice, pregnancy, high blood pressure, panic-prone practitioners, or shared family devices.',
     whenToAvoid:
       'Disable only if you are cleared for vigorous conditioning and intentionally training capacity protocols.',
+  },
+  'smart-dimming': {
+    id: 'smart-dimming',
+    title: 'Smart Black Dimming (Battery Saver)',
+    tagline: 'Slowly fades idle surroundings to deep black during active breathwork',
+    category: 'Practice Mechanics',
+    whatItIs:
+      'After 4 seconds without touch or cursor movement during an active session, Smart Dimming smoothly fades menus and background canvas to ~92% pure black in both Light and Dark themes.',
+    howItHelps:
+      'Dramatically reduces OLED/AMOLED screen power draw during long 10–20 minute sessions while eliminating peripheral visual clutter so only the breathing guide remains softly visible.',
+    bestTiming:
+      'Keep ON by default for battery longevity, bedtime sessions, and distraction-free eyes-open pacing. Touch anywhere or move your mouse to wake controls immediately.',
+    whenToAvoid:
+      'Turn OFF if you prefer full-brightness daylight readability or want side panels constantly visible throughout practice.',
   },
 };
 

@@ -1,6 +1,6 @@
 /**
  * Cloud Synchronization, Offline-First Outbox Queue & Data Migration Service
- * Connects Firebase Firestore with Dhyaan Mudra state, migrates Guest data,
+ * Connects Firebase Firestore with Dhyaanmudra. state, migrates Guest data,
  * queues failed/offline writes in IndexedDB for automatic retry upon reconnect,
  * and synchronizes settings, sessions, check-ins, custom rhythms, playlists,
  * breath-hold records, lung profiles, and cycle preferences.

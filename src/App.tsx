@@ -750,6 +750,8 @@ function MainApp() {
             activeView={activeView}
             isZenDimmed={isZenDimmed}
             onSelectView={setActiveView}
+            onOpenHamburger={() => setShowHamburger(true)}
+            onOpenControls={() => setShowMobileControls(true)}
           />
         </>
       )}

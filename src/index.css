@@ -37,7 +37,7 @@
     --shadow-inset: inset 0 2px 5px rgba(15, 36, 25, 0.08), inset 0 0 0 1px rgba(15, 36, 25, 0.05);
     --shadow-cta: 0 1px 0 rgba(255, 255, 255, 0.32) inset, 0 4px 12px -2px rgba(4, 120, 87, 0.32), 0 16px 32px -6px rgba(4, 120, 87, 0.42);
     --scrim: rgba(12, 28, 19, 0.48);
-    --zen-veil: rgba(7, 19, 13, 0.62);
+    --zen-veil: rgba(0, 0, 0, 0.90);
   }
 
   .dark {
@@ -70,7 +70,7 @@
     --shadow-inset: inset 0 2px 6px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(110, 231, 183, 0.06);
     --shadow-cta: 0 1px 0 rgba(255, 255, 255, 0.28) inset, 0 4px 14px -2px rgba(16, 185, 129, 0.36), 0 18px 38px -6px rgba(16, 185, 129, 0.46);
     --scrim: rgba(2, 8, 5, 0.76);
-    --zen-veil: rgba(1, 5, 3, 0.86);
+    --zen-veil: rgba(0, 0, 0, 0.92);
   }
 
   body {

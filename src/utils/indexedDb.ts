@@ -1,5 +1,5 @@
 /**
- * Dhyaan Mudra IndexedDB Engine (Guest / Offline Mode)
+ * Dhyaanmudra. IndexedDB Engine (Guest / Offline Mode)
  * Provides non-volatile offline storage exceeding localStorage limits,
  * including breath-hold respiratory records and calibration profiles.
  */

@@ -1,8 +1,8 @@
-# Dhyaan Mudra
+# Dhyaanmudra.
 
 An offline-first, procedurally synthesized breathwork sanctuary for deep calm, heart-rate variability (HRV) coherence, CO₂ tolerance conditioning, and focused awareness.
 
-Dhyaan Mudra runs 100% locally in your browser as an installable Progressive Web App (PWA) with zero audio downloads required, while offering optional cloud synchronization via Firebase Auth & Firestore.
+Dhyaanmudra. runs 100% locally in your browser as an installable Progressive Web App (PWA) with zero audio downloads required, while offering optional cloud synchronization via Firebase Auth & Firestore.
 
 ---
 

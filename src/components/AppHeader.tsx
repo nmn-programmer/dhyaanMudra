@@ -45,28 +45,17 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       }`}
     >
       {/* Mobile (<md): Single-Row Sleek Top Bar */}
-      <div className="md:hidden px-2.5 h-11 flex items-center justify-between gap-1.5">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <button
-            type="button"
-            onClick={onOpenHamburger}
-            aria-label="Open navigation menu"
-            className="w-8 h-8 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--ink-primary)] flex items-center justify-center active:scale-95 transition shrink-0"
-          >
-            <Menu className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSelectView('practice')}
-            className="flex items-center gap-1.5 rounded-lg py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] min-w-0"
-          >
-            <DhyaanMudraLogo size={22} className="rounded-md shrink-0" />
-            <span className="text-sm font-bold tracking-tight text-[var(--ink-primary)] font-serif-display whitespace-nowrap [@media(max-height:460px)]:hidden">
-              Dhyaan Mudra
-            </span>
-          </button>
-        </div>
+      <div className="md:hidden px-3 h-11 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => onSelectView('practice')}
+          className="flex items-center gap-2 rounded-lg py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] min-w-0"
+        >
+          <DhyaanMudraLogo size={24} className="rounded-md shrink-0" />
+          <span className="text-sm font-bold tracking-tight text-[var(--ink-primary)] font-serif-display whitespace-nowrap">
+            Dhyaanmudra.
+          </span>
+        </button>
 
         {/* Inline compact tabs shown ONLY on short mobile landscape when bottom nav hides */}
         <nav
@@ -94,15 +83,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         </nav>
 
         <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={onOpenMobileControls}
-            aria-label="Open Controls and Voice"
-            className="w-8 h-8 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--ink-primary)] flex items-center justify-center active:scale-95 transition shrink-0"
-          >
-            <Sliders className="w-3.5 h-3.5 text-[var(--accent)]" />
-          </button>
-
           <UserAuthChip
             compact
             onOpenAuthModal={onOpenAuthModal}
@@ -130,7 +110,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           >
             <DhyaanMudraLogo size={32} className="rounded-xl shrink-0 shadow-[var(--shadow-card)]" />
             <span className="text-base lg:text-xl font-bold tracking-tight text-[var(--ink-primary)] font-serif-display whitespace-nowrap">
-              Dhyaan Mudra
+              Dhyaanmudra.
             </span>
           </button>
         </div>

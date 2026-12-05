@@ -28,7 +28,7 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    console.error('Dhyaan Mudra ErrorBoundary caught error:', error, info);
+    console.error('Dhyaanmudra. ErrorBoundary caught error:', error, info);
   }
 
   handleExportBackup = () => {

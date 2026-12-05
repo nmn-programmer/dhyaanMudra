@@ -65,7 +65,6 @@ export function useBreathSession({
   const [preCheckIn, setPreCheckIn] = useState<{
     dimension: CheckInDimension;
     scoreBefore: number;
-    baselineStatus?: 'worse' | 'same';
   } | null>(null);
   const [lastCompletedSessionId, setLastCompletedSessionId] = useState<string | null>(null);
   const [postCheckInSubmitted, setPostCheckInSubmitted] = useState(false);
@@ -715,12 +714,16 @@ export function useBreathSession({
     (dimension: CheckInDimension, scoreAfter: number, feelingStatus?: CheckInFeelingStatus) => {
       if (!lastCompletedSessionId) return;
       const scoreBefore = preCheckInRef.current?.scoreBefore;
+      const resolvedFeelingStatus: CheckInFeelingStatus | undefined =
+        feelingStatus ??
+        (dimension === 'worse' ? 'worse' : dimension === 'same' ? 'same' : undefined);
+
       let delta: number | undefined =
         typeof scoreBefore === 'number' ? scoreAfter - scoreBefore : undefined;
 
-      if (feelingStatus === 'worse') {
-        delta = typeof scoreBefore === 'number' ? Math.min(-1, scoreAfter - scoreBefore) : -1;
-      } else if (feelingStatus === 'same') {
+      if (resolvedFeelingStatus === 'worse') {
+        delta = typeof scoreBefore === 'number' ? Math.min(-1, scoreAfter - scoreBefore) : -scoreAfter;
+      } else if (resolvedFeelingStatus === 'same') {
         delta = 0;
       }
 
@@ -729,10 +732,7 @@ export function useBreathSession({
         ...(typeof scoreBefore === 'number' ? { scoreBefore } : {}),
         ...(typeof delta === 'number' ? { delta } : {}),
         scoreAfter,
-        ...(feelingStatus ? { feelingStatus } : {}),
-        ...(preCheckInRef.current?.baselineStatus
-          ? { baselineStatus: preCheckInRef.current.baselineStatus }
-          : {}),
+        ...(resolvedFeelingStatus ? { feelingStatus: resolvedFeelingStatus } : {}),
       };
       const updatedStats = updateSessionCheckIn(lastCompletedSessionId, checkIn);
       setPostCheckInSubmitted(true);

@@ -117,7 +117,7 @@ export interface AuthUser {
   providerId?: string;
 }
 
-export type CheckInDimension = 'calm' | 'focus' | 'energized';
+export type CheckInDimension = 'calm' | 'focus' | 'energized' | 'same' | 'worse';
 
 export type CheckInFeelingStatus = 'worse' | 'same' | 'better';
 
@@ -127,7 +127,6 @@ export interface SessionCheckIn {
   scoreAfter: number; // 1-5
   delta?: number;
   feelingStatus?: CheckInFeelingStatus;
-  baselineStatus?: 'worse' | 'same';
 }
 
 export interface SessionRecord {
@@ -284,7 +283,8 @@ export type FeatureGuideId =
   | 'prep-countdown'
   | 'haptics-wakelock'
   | 'daily-goal-grace'
-  | 'safety-filter';
+  | 'safety-filter'
+  | 'smart-dimming';
 
 export interface FeatureGuideOption {
   name: string;

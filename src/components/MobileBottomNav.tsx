@@ -1,11 +1,13 @@
 import React from 'react';
-import { BarChart3, Compass, Wind } from 'lucide-react';
+import { BarChart3, Compass, Menu, Sliders, Wind } from 'lucide-react';
 import { AppView } from '../types/breathwork';
 
 interface MobileBottomNavProps {
   activeView: AppView;
   isZenDimmed: boolean;
   onSelectView: (view: AppView) => void;
+  onOpenHamburger: () => void;
+  onOpenControls: () => void;
 }
 
 const NAV_ITEMS: { id: AppView; label: string; icon: React.ReactNode }[] = [
@@ -16,6 +18,7 @@ const NAV_ITEMS: { id: AppView; label: string; icon: React.ReactNode }[] = [
 
 /**
  * Mobile thumb-zone bottom navigation bar (<md portrait).
+ * Houses Menu on the far left, Controls on the far right, and Practice/Explore/Insights in the center.
  * Automatically hides on ultra-short landscape screens (<=460px height) so sticky chrome
  * remains under the 15% height budget, and fades smoothly during idle Zen meditation.
  */
@@ -23,6 +26,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeView,
   isZenDimmed,
   onSelectView,
+  onOpenHamburger,
+  onOpenControls,
 }) => {
   const hiddenInZen = activeView === 'practice' && isZenDimmed;
 
@@ -34,7 +39,19 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       }`}
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
-      <div className="grid grid-cols-3 h-[44px] px-2 items-center">
+      <div className="grid grid-cols-5 h-[48px] px-1 items-center">
+        {/* Left extreme: Navigation Menu / Hamburger */}
+        <button
+          type="button"
+          onClick={onOpenHamburger}
+          aria-label="Open navigation menu"
+          className="h-[38px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+        >
+          <Menu className="w-4 h-4" />
+          <span className="text-[10px] leading-none tracking-tight font-medium">Menu</span>
+        </button>
+
+        {/* Center: Practice, Explore, Insights */}
         {NAV_ITEMS.map((item) => {
           const active = activeView === item.id;
           return (
@@ -43,7 +60,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               type="button"
               onClick={() => onSelectView(item.id)}
               aria-current={active ? 'page' : undefined}
-              className={`h-[36px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+              className={`h-[38px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
                 active
                   ? 'text-[var(--accent-ink)] bg-[var(--surface-active)] border border-[var(--border-strong)] shadow-[var(--shadow-card)] font-semibold'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-transparent font-medium'
@@ -54,6 +71,17 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             </button>
           );
         })}
+
+        {/* Right extreme: Sound & Experience Controls */}
+        <button
+          type="button"
+          onClick={onOpenControls}
+          aria-label="Open sound and experience controls"
+          className="h-[38px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+        >
+          <Sliders className="w-4 h-4 text-[var(--accent)]" />
+          <span className="text-[10px] leading-none tracking-tight font-medium">Controls</span>
+        </button>
       </div>
     </nav>
   );

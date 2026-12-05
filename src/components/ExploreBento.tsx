@@ -75,6 +75,9 @@ export const ExploreBento: React.FC<ExploreBentoProps> = ({
     return techniques.filter(
       t =>
         t.name.toLowerCase().includes(q) ||
+        (t.traditionalName && t.traditionalName.toLowerCase().includes(q)) ||
+        (t.sanskritName && t.sanskritName.toLowerCase().includes(q)) ||
+        (t.altNames && t.altNames.some(alias => alias.toLowerCase().includes(q))) ||
         t.subtitle.toLowerCase().includes(q) ||
         t.category.toLowerCase().includes(q) ||
         t.outcomes.some(o => o.includes(q))
@@ -182,7 +185,7 @@ export const ExploreBento: React.FC<ExploreBentoProps> = ({
             </div>
 
             <p className="text-[11px] sm:text-xs text-[var(--ink-secondary)] line-clamp-1 mt-0.5 sm:mt-1 pl-3.5 sm:pl-4">
-              {tech.subtitle}
+              {tech.traditionalName ? `${tech.traditionalName} · ${tech.subtitle}` : tech.subtitle}
             </p>
 
             <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-mono tabular-nums text-[var(--ink-muted)] mt-1 sm:mt-1.5 pl-3.5 sm:pl-4">
@@ -325,20 +328,15 @@ export const ExploreBento: React.FC<ExploreBentoProps> = ({
               onOpenPatternStudio();
             }
           }}
-          className="min-h-[38px] sm:min-h-[48px] px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white shadow-[var(--shadow-cta)] text-left flex items-center justify-between gap-1 cursor-pointer transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+          className="min-h-[38px] sm:min-h-[48px] px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] shadow-[var(--shadow-card)] text-left flex items-center justify-between gap-1 cursor-pointer transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
         >
           <span className="flex items-center gap-1.5 min-w-0">
-            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="text-[11px] sm:text-xs font-semibold truncate">
+            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-[var(--accent)]" />
+            <span className="text-[11px] sm:text-xs font-semibold text-[var(--ink-primary)] truncate">
               {compact ? 'Custom' : 'Custom Studio'}
             </span>
           </span>
-          <InfoTriggerButton
-            guideId="custom-studio"
-            onOpen={onOpenFeatureInfo}
-            size="xs"
-            className="!text-white/85 hover:!text-white hover:!bg-white/20"
-          />
+          <InfoTriggerButton guideId="custom-studio" onOpen={onOpenFeatureInfo} size="xs" />
         </div>
       </div>
 

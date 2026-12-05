@@ -310,60 +310,51 @@ export const PracticeStage: React.FC<PracticeStageProps> = ({
             isZenDimmed ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
         >
-          {/* Tier 1: Full Unclipped Active Routine Anchor + lg+ Split-Pane Reopen Buttons */}
-          <div className="w-full flex items-center justify-between gap-2">
-            <div className="hidden lg:flex items-center min-w-[36px]">
-              {!isLeftPanelOpen && (
-                <button
-                  type="button"
-                  onClick={onOpenLeftPanel}
-                  title="Open Explore pane ([)"
-                  aria-label="Open Explore pane"
-                  className="min-h-[34px] px-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] shadow-[var(--shadow-card)] text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center gap-1.5 transition"
-                >
-                  <PanelLeftOpen className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  <span>Explore</span>
-                </button>
-              )}
-            </div>
+          {/* Desktop Left Reopen Button when Explore pane is collapsed */}
+          {!isLeftPanelOpen && (
+            <button
+              type="button"
+              onClick={onOpenLeftPanel}
+              title="Open Explore pane ([)"
+              aria-label="Open Explore pane"
+              className="hidden lg:flex absolute left-2 xl:left-4 top-1 sm:top-2.5 min-h-[32px] px-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] shadow-[var(--shadow-card)] text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] items-center gap-1.5 transition z-10"
+            >
+              <PanelLeftOpen className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span>Explore</span>
+            </button>
+          )}
 
+          {/* Desktop Right Reopen Button when Controls pane is collapsed */}
+          {!isRightPanelOpen && (
+            <button
+              type="button"
+              onClick={onOpenRightPanel}
+              title="Open Controls pane (])"
+              aria-label="Open Controls pane"
+              className="hidden lg:flex absolute right-2 xl:right-4 top-1 sm:top-2.5 min-h-[32px] px-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] shadow-[var(--shadow-card)] text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] items-center gap-1.5 transition z-10"
+            >
+              <span>Controls</span>
+              <PanelRightOpen className="w-3.5 h-3.5 text-[var(--accent)]" />
+            </button>
+          )}
+
+          {/* Single Unified Capsule */}
+          <div className="inline-flex items-center gap-1 sm:gap-2 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-[var(--surface)]/90 border border-[var(--border-hairline)] shadow-[var(--shadow-card)] backdrop-blur-md max-w-full overflow-x-auto no-scrollbar">
+            {/* Active Routine Name & Info Guide */}
             <button
               type="button"
               onClick={() => onOpenInfoModal(currentTechnique)}
               title="View routine guidance, timing, and clinical science"
-              className="mx-auto min-h-[32px] sm:min-h-[36px] [@media(max-height:500px)]:min-h-[28px] px-2.5 sm:px-4 py-1 sm:py-1.5 [@media(max-height:500px)]:py-0.5 rounded-xl sm:rounded-2xl bg-[var(--surface)]/88 hover:bg-[var(--surface-hover)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] shadow-[var(--shadow-card)] backdrop-blur-md flex items-center justify-center gap-1.5 sm:gap-2 transition max-w-full"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-ink)] transition shrink-0"
             >
-              <span
-                className="text-xs sm:text-sm font-semibold text-[var(--ink-primary)] text-center leading-tight"
-                style={{ textWrap: 'balance' }}
-              >
-                {currentTechnique.name}
-              </span>
-              <span aria-hidden="true" className="text-[var(--ink-muted)] text-[11px] sm:text-xs">·</span>
-              <span className="text-[10.5px] sm:text-[11px] font-mono tabular-nums text-[var(--ink-muted)] whitespace-nowrap shrink-0">
+              <span className="truncate max-w-[130px] sm:max-w-none">{currentTechnique.name}</span>
+              <span className="text-[10.5px] sm:text-[11px] font-mono tabular-nums text-[var(--ink-muted)] shrink-0">
                 {totalCycleSeconds}s
               </span>
               <Info className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[var(--accent)] shrink-0" />
             </button>
 
-            <div className="hidden lg:flex items-center justify-end min-w-[36px]">
-              {!isRightPanelOpen && (
-                <button
-                  type="button"
-                  onClick={onOpenRightPanel}
-                  title="Open Controls pane (])"
-                  aria-label="Open Controls pane"
-                  className="min-h-[34px] px-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] shadow-[var(--shadow-card)] text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center gap-1.5 transition"
-                >
-                  <span>Controls</span>
-                  <PanelRightOpen className="w-3.5 h-3.5 text-[var(--accent)]" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Tier 2: Balanced Parameter Strip */}
-          <div className="flex flex-wrap items-center justify-center gap-0.5 sm:gap-1.5 px-1.5 sm:px-2 py-0.5 sm:py-1 [@media(max-height:500px)]:py-0.5 rounded-xl sm:rounded-2xl bg-[var(--surface-subtle)]/90 border border-[var(--border-hairline)] shadow-[var(--shadow-inset)]">
+            <span className="w-px h-3 sm:h-3.5 bg-[var(--border-hairline)] shrink-0" aria-hidden="true" />
             <button
               type="button"
               onClick={onOpenCycleConfig}

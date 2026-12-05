@@ -156,6 +156,20 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
             <h2 className="text-xl sm:text-3xl font-serif-display font-bold text-[var(--ink-primary)] tracking-tight">
               {activeTechnique.name}
             </h2>
+            {(activeTechnique.traditionalName || (activeTechnique.altNames && activeTechnique.altNames.length > 0)) && (
+              <p className="text-xs sm:text-sm font-medium text-[var(--accent-ink)] mt-0.5">
+                {activeTechnique.traditionalName || activeTechnique.altNames?.slice(0, 3).join(' · ')}
+                {activeTechnique.traditionalName && activeTechnique.altNames && activeTechnique.altNames.length > 0 && (
+                  <span className="text-[var(--ink-muted)] font-normal">
+                    {' · '}
+                    {activeTechnique.altNames
+                      .filter(a => !activeTechnique.traditionalName?.toLowerCase().includes(a.toLowerCase()))
+                      .slice(0, 2)
+                      .join(' · ')}
+                  </span>
+                )}
+              </p>
+            )}
             <p className="text-xs sm:text-base text-[var(--ink-secondary)] mt-0.5 sm:mt-1 leading-relaxed">
               {activeTechnique.subtitle}
             </p>

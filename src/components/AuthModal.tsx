@@ -101,7 +101,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       } else {
         setBackupStatus({
           type: 'err',
-          text: 'Could not read backup file. Please verify it is a valid Dhyaan Mudra JSON export.',
+          text: 'Could not read backup file. Please verify it is a valid Dhyaanmudra. JSON export.',
         });
       }
       setTimeout(() => setBackupStatus(null), 4500);
@@ -238,7 +238,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div className="text-center mb-3.5 sm:mb-4">
               <DhyaanMudraLogo size={36} className="mx-auto rounded-xl sm:rounded-2xl mb-2 sm:mb-2.5 shadow-[var(--shadow-card)]" />
               <h2 className="text-lg sm:text-xl font-semibold text-[var(--ink-primary)] tracking-tight font-serif-display">
-                {tab === 'signin' ? 'Welcome to Dhyaan Mudra' : 'Create Your Cloud Sanctuary'}
+                {tab === 'signin' ? 'Welcome to Dhyaanmudra.' : 'Create Your Cloud Sanctuary'}
               </h2>
               <p className="text-[11px] sm:text-xs text-[var(--ink-secondary)] mt-0.5 sm:mt-1">
                 {tab === 'signin'
