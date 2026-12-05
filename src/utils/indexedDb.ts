@@ -1,18 +1,27 @@
 /**
- * Aetheria IndexedDB Engine (Guest / Offline Mode)
- * Provides robust, non-volatile offline storage exceeding localStorage limits
+ * Dhyaan Mudra IndexedDB Engine (Guest / Offline Mode)
+ * Provides non-volatile offline storage exceeding localStorage limits,
+ * including breath-hold respiratory records and calibration profiles.
  */
 
-import { AppSettings, SessionRecord, Technique, UserStats } from '../types/breathwork';
+import {
+  AppSettings,
+  BreathHoldRecord,
+  LungProfile,
+  SessionRecord,
+  Technique,
+  UserStats,
+} from '../types/breathwork';
 
 const DB_NAME = 'aetheria_guest_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 export const STORES = {
   SETTINGS: 'settings',
   HISTORY: 'history',
   CUSTOM_TECHNIQUES: 'customTechniques',
   STATS: 'stats',
+  BREATH_HOLD_TESTS: 'breathHoldTests',
 } as const;
 
 type StoreName = typeof STORES[keyof typeof STORES];
@@ -32,7 +41,7 @@ function getDB(): Promise<IDBDatabase> {
 
     request.onupgradeneeded = (event) => {
       const db = (event.target as IDBOpenDBRequest).result;
-      
+
       if (!db.objectStoreNames.contains(STORES.SETTINGS)) {
         db.createObjectStore(STORES.SETTINGS);
       }
@@ -44,6 +53,9 @@ function getDB(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORES.STATS)) {
         db.createObjectStore(STORES.STATS);
+      }
+      if (!db.objectStoreNames.contains(STORES.BREATH_HOLD_TESTS)) {
+        db.createObjectStore(STORES.BREATH_HOLD_TESTS, { keyPath: 'id' });
       }
     };
 
@@ -142,6 +154,19 @@ export async function clearIdbStore(storeName: StoreName): Promise<void> {
 }
 
 /**
+ * Clears every guest IndexedDB object store during a full sanctuary wipe.
+ */
+export async function clearAllIdbStores(): Promise<void> {
+  await Promise.all([
+    clearIdbStore(STORES.SETTINGS),
+    clearIdbStore(STORES.HISTORY),
+    clearIdbStore(STORES.CUSTOM_TECHNIQUES),
+    clearIdbStore(STORES.STATS),
+    clearIdbStore(STORES.BREATH_HOLD_TESTS),
+  ]);
+}
+
+/**
  * Dumps all guest data for cloud migration
  */
 export async function dumpGuestData(): Promise<{
@@ -149,13 +174,17 @@ export async function dumpGuestData(): Promise<{
   history: SessionRecord[];
   customTechniques: Technique[];
   stats: UserStats | null;
+  lungProfile: LungProfile | null;
+  breathHoldTests: BreathHoldRecord[];
 } | null> {
   try {
-    const [settings, history, customTechniques, stats] = await Promise.all([
+    const [settings, history, customTechniques, stats, lungProfile, breathHoldTests] = await Promise.all([
       getIdbItem<AppSettings>(STORES.SETTINGS, 'current'),
       getAllIdbItems<SessionRecord>(STORES.HISTORY),
       getAllIdbItems<Technique>(STORES.CUSTOM_TECHNIQUES),
       getIdbItem<UserStats>(STORES.STATS, 'summary'),
+      getIdbItem<LungProfile>(STORES.SETTINGS, 'lung_profile'),
+      getAllIdbItems<BreathHoldRecord>(STORES.BREATH_HOLD_TESTS),
     ]);
 
     return {
@@ -163,6 +192,8 @@ export async function dumpGuestData(): Promise<{
       history,
       customTechniques,
       stats,
+      lungProfile,
+      breathHoldTests,
     };
   } catch (err) {
     console.warn('Error dumping guest data from IndexedDB:', err);

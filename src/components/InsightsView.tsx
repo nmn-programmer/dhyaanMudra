@@ -1,9 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import {
   Flame, Clock, Activity, Calendar, TrendingUp, Timer, Sparkles,
-  Award, CheckCircle2, Lock, Sun, Sunset, Moon, Zap, Crown, Shield, PlusCircle, Play
+  Award, CheckCircle2, Lock, Sun, Sunset, Moon, Zap, Crown, Shield, PlusCircle, Play, HeartPulse
 } from 'lucide-react';
-import { UserStats } from '../types/breathwork';
+import {
+  BreathHoldRecord,
+  BreathHoldTestMode,
+  LungProfile,
+  UserStats,
+} from '../types/breathwork';
 import {
   computeEnhancedAnalytics,
   evaluateAchievements,
@@ -11,19 +16,33 @@ import {
   loadCustomTechniques
 } from '../utils/storage';
 import { BentoSection } from './BentoSection';
+import { BreathHoldLab } from './BreathHoldLab';
 
 interface InsightsViewProps {
   stats: UserStats;
+  lungProfile: LungProfile;
+  breathHoldRecords: BreathHoldRecord[];
+  onUpdateLungProfile: (profile: LungProfile) => void;
+  onSaveBreathHoldRecord: (mode: BreathHoldTestMode, durationSeconds: number, notes?: string) => BreathHoldRecord;
+  onDeleteBreathHoldRecord: (id: string) => void;
+  onStartRecommendedTechnique: (techniqueId: string) => void;
   onStartPractice: () => void;
   onOpenPatternStudio: () => void;
 }
 
 export const InsightsView: React.FC<InsightsViewProps> = ({
   stats,
+  lungProfile,
+  breathHoldRecords,
+  onUpdateLungProfile,
+  onSaveBreathHoldRecord,
+  onDeleteBreathHoldRecord,
+  onStartRecommendedTechnique,
   onStartPractice,
   onOpenPatternStudio,
 }) => {
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
+    breathHold: true,
     trends: true,
     milestones: true,
     history: true,
@@ -97,6 +116,26 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         </div>
       </div>
 
+      {/* Collapsible Bento: Breath Hold Test & Lung Conditioning Lab */}
+      <BentoSection
+        id="insights-breath-hold"
+        title="Breath Hold & Lung Health Lab"
+        subtitle="BOLT CO₂ tolerance, Max Hold endurance & demographic reference norms"
+        countLabel={`${breathHoldRecords.length} test${breathHoldRecords.length === 1 ? '' : 's'}`}
+        icon={<HeartPulse className="w-4 h-4" />}
+        isOpen={openSections.breathHold}
+        onToggle={() => toggle('breathHold')}
+      >
+        <BreathHoldLab
+          lungProfile={lungProfile}
+          records={breathHoldRecords}
+          onUpdateProfile={onUpdateLungProfile}
+          onSaveRecord={onSaveBreathHoldRecord}
+          onDeleteRecord={onDeleteBreathHoldRecord}
+          onStartRecommendedTechnique={onStartRecommendedTechnique}
+        />
+      </BentoSection>
+
       {/* Collapsible Bento: Trends & Circadian Rhythm */}
       <BentoSection
         id="insights-trends"
@@ -119,7 +158,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                     key={d.date}
                     className="flex-1 flex flex-col items-center group relative h-full justify-end"
                   >
-                    <div className="absolute -top-8 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none bg-[var(--surface)] border border-[var(--border-hairline)] text-[11px] font-mono tabular-nums py-1 px-2 rounded-lg whitespace-nowrap shadow-md z-20 text-[var(--ink-primary)]">
+                    <div className="absolute -top-8 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none bg-[var(--surface)] border border-[var(--border-hairline)] text-[11px] font-mono tabular-nums py-1 px-2 rounded-lg whitespace-nowrap shadow-[var(--shadow-card)] z-20 text-[var(--ink-primary)]">
                       {d.shortDate}: {d.minutes}m
                     </div>
                     <div
@@ -145,7 +184,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
 
           {/* Secondary Metric Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div className="p-3 rounded-xl bg-[var(--surface-subtle)]">
+            <div className="p-3 rounded-xl bg-[var(--surface-subtle)] shadow-[var(--shadow-inset)]">
               <div className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] mb-0.5">
                 <TrendingUp className="w-3.5 h-3.5 text-[var(--accent)]" />
                 <span>Completion Rate</span>
@@ -155,7 +194,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-[var(--surface-subtle)]">
+            <div className="p-3 rounded-xl bg-[var(--surface-subtle)] shadow-[var(--shadow-inset)]">
               <div className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] mb-0.5">
                 <Timer className="w-3.5 h-3.5 text-[var(--contrast)]" />
                 <span>Breath Retention</span>
@@ -165,7 +204,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-[var(--surface-subtle)]">
+            <div className="p-3 rounded-xl bg-[var(--surface-subtle)] shadow-[var(--shadow-inset)]">
               <div className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] mb-0.5">
                 <Sparkles className="w-3.5 h-3.5 text-[var(--teal)]" />
                 <span>Favorite Flow</span>
@@ -182,11 +221,12 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
               <div className="text-xs font-medium text-[var(--ink-secondary)] mb-2.5">
                 Circadian Practice Balance
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {[
                   { label: 'Morning', icon: <Sun className="w-3.5 h-3.5 text-[var(--contrast)]" />, data: analytics.circadian.morning },
                   { label: 'Afternoon', icon: <Sun className="w-3.5 h-3.5 text-[var(--teal)]" />, data: analytics.circadian.afternoon },
                   { label: 'Evening', icon: <Sunset className="w-3.5 h-3.5 text-[var(--accent)]" />, data: analytics.circadian.evening },
+                  { label: 'Night', icon: <Moon className="w-3.5 h-3.5 text-[var(--ink-secondary)]" />, data: analytics.circadian.night },
                 ].map(item => (
                   <div key={item.label} className="space-y-1">
                     <div className="flex items-center justify-between text-xs">

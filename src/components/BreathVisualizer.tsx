@@ -11,6 +11,7 @@ import { BreathPhaseType, NervousSystemTarget, ThemeMode, VisualizerMode } from 
 interface BreathVisualizerProps {
   phase: BreathPhaseType;
   phaseProgress: number;
+  liveProgressRef?: React.MutableRefObject<number>;
   remainingPhaseSeconds: number;
   phaseLabel: string;
   phaseSubLabel?: string;
@@ -28,6 +29,7 @@ interface BreathVisualizerProps {
 export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
   phase,
   phaseProgress,
+  liveProgressRef,
   remainingPhaseSeconds,
   phaseLabel,
   phaseSubLabel,
@@ -47,6 +49,7 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
   const stateRef = useRef({
     phase,
     phaseProgress,
+    liveProgressRef,
     target,
     visualizerMode,
     themeMode,
@@ -60,11 +63,12 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
   useEffect(() => {
     stateRef.current.phase = phase;
     stateRef.current.phaseProgress = phaseProgress;
+    stateRef.current.liveProgressRef = liveProgressRef;
     stateRef.current.target = target;
     stateRef.current.visualizerMode = visualizerMode;
     stateRef.current.themeMode = themeMode;
     stateRef.current.isRunning = isRunning;
-  }, [phase, phaseProgress, target, visualizerMode, themeMode, isRunning]);
+  }, [phase, phaseProgress, liveProgressRef, target, visualizerMode, themeMode, isRunning]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -108,11 +112,16 @@ export const BreathVisualizer: React.FC<BreathVisualizerProps> = ({
 
       const {
         phase: currentPhase,
-        phaseProgress: progress,
+        phaseProgress: fallbackProgress,
+        liveProgressRef: progressRef,
         visualizerMode: mode,
         target: currentTarget,
         themeMode: activeTheme,
       } = stateRef.current;
+
+      const progress = stateRef.current.isRunning && progressRef
+        ? progressRef.current
+        : fallbackProgress;
 
       const width = canvas.width;
       const height = canvas.height;

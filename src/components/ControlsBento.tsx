@@ -5,11 +5,11 @@ import {
 } from 'lucide-react';
 import {
   AppSettings, AudioGuidanceType, AmbientSoundType, VisualizerMode,
-  SomaticFrequencyType, VoicePacingType, VoiceGuidanceMode, Technique
+  SomaticFrequencyType, VoiceGuidanceMode, Technique
 } from '../types/breathwork';
 import { audioEngine } from '../audio/audioEngine';
 import { voiceEngine } from '../audio/voiceGuidanceEngine';
-import { exportAllDataAsJSON, importDataFromJSON, wipeAllDataAndReset } from '../utils/storage';
+import { downloadSanctuaryBackup, importDataFromJSON, wipeAllDataAndReset } from '../utils/storage';
 import { BentoSection } from './BentoSection';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -45,7 +45,6 @@ export const ControlsBento: React.FC<ControlsBentoProps> = ({
     onUpdateSettings({ voiceGuidance: mode });
     if (mode === 'female' || mode === 'male') {
       voiceEngine.previewVoice(mode, {
-        pacing: settings.voicePacing,
         target: technique.target,
         volume: settings.voiceVolume,
       });
@@ -55,16 +54,7 @@ export const ControlsBento: React.FC<ControlsBentoProps> = ({
   };
 
   const handleExport = () => {
-    const jsonStr = exportAllDataAsJSON();
-    const blob = new Blob([jsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `dhyaan-mudra-backup-${new Date().toISOString().split('T')[0]}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadSanctuaryBackup();
     setStatusMsg('Backup downloaded.');
     setTimeout(() => setStatusMsg(null), 3000);
   };
@@ -87,6 +77,7 @@ export const ControlsBento: React.FC<ControlsBentoProps> = ({
       setTimeout(() => setStatusMsg(null), 3500);
     };
     reader.readAsText(file);
+    e.target.value = '';
   };
 
   const handleConfirmWipe = () => {
@@ -165,42 +156,15 @@ export const ControlsBento: React.FC<ControlsBentoProps> = ({
                   onClick={() => {
                     audioEngine.ensureRunning();
                     voiceEngine.previewVoice(settings.voiceGuidance as 'female' | 'male', {
-                      pacing: settings.voicePacing,
                       target: technique.target,
                       volume: settings.voiceVolume,
                     });
                   }}
-                  className="min-h-[34px] px-3 py-1 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 shrink-0"
+                  className="min-h-[34px] px-3 py-1 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 shrink-0 shadow-[var(--shadow-card)]"
                 >
                   <Play className="w-3 h-3 fill-current" />
                   <span>Test Voice</span>
                 </button>
-              </div>
-
-              <div>
-                <div className="text-[11px] font-medium text-[var(--ink-secondary)] mb-1">
-                  Cadence
-                </div>
-                <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--surface-subtle)]">
-                  {[
-                    { id: 'soothing', label: 'Soothing' },
-                    { id: 'natural', label: 'Natural' },
-                    { id: 'crisp', label: 'Crisp' },
-                  ].map(p => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => onUpdateSettings({ voicePacing: p.id as VoicePacingType })}
-                      className={`py-1 rounded-md text-xs font-medium transition ${
-                        settings.voicePacing === p.id
-                          ? 'bg-[var(--surface)] text-[var(--ink-primary)] font-semibold shadow-sm'
-                          : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               <div className="space-y-1">

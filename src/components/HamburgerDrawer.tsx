@@ -18,6 +18,7 @@ interface HamburgerDrawerProps {
   onOpenPatternStudio: () => void;
   onEnterFullscreen: () => void;
   onOpenAuthModal: () => void;
+  onDataRestored?: () => void;
 }
 
 export const HamburgerDrawer: React.FC<HamburgerDrawerProps> = ({
@@ -31,6 +32,7 @@ export const HamburgerDrawer: React.FC<HamburgerDrawerProps> = ({
   onOpenPatternStudio,
   onEnterFullscreen,
   onOpenAuthModal,
+  onDataRestored,
 }) => {
   useEffect(() => {
     if (!isOpen) return;
@@ -188,6 +190,7 @@ export const HamburgerDrawer: React.FC<HamburgerDrawerProps> = ({
           <div className="flex items-center justify-between gap-2">
             <UserAuthChip
               placement="top-right"
+              onDataRestored={onDataRestored}
               onOpenAuthModal={() => {
                 onClose();
                 onOpenAuthModal();

@@ -1,5 +1,7 @@
 /**
  * Breathwork Types & Domain Models
+ * Defines core structures for techniques, clinical guidance, session playback,
+ * breath-hold respiratory testing, mood recommendations, and cloud sync.
  */
 
 export type NervousSystemTarget = 'down-regulation' | 'coherence' | 'energy';
@@ -15,6 +17,15 @@ export interface BreathPhaseStep {
   label: string;
   subLabel?: string;
   duration: number; // in seconds
+}
+
+export type StomachState = 'empty-stomach' | 'light-meal-ok' | 'anytime';
+
+export interface TechniqueTimingGuidance {
+  bestTime: string;
+  stomachState: StomachState;
+  stomachLabel: string;
+  note: string;
 }
 
 export interface Technique {
@@ -34,6 +45,14 @@ export interface Technique {
   pros: string[];
   cons?: string[];
   recommendedMinutes?: number;
+  /** Step-by-step posture, airway, and execution instructions */
+  howToSteps?: string[];
+  /** Ideal circadian timing and meal/stomach guidance */
+  timingGuidance?: TechniqueTimingGuidance;
+  /** Explicit populations or situations that should avoid this exercise */
+  whoShouldAvoid?: string[];
+  /** Normal physical sensations to expect so users are not alarmed */
+  expectedSensations?: string;
 }
 
 export type VisualizerMode = 'fluid-orb' | 'minimal-rings';
@@ -113,4 +132,75 @@ export interface UserStats {
   totalHoldSeconds?: number;
   unlockedAchievements?: string[];
   achievements?: string[];
+}
+
+/* =========================================================================
+ * Breath Hold Assessment & Lung Health Profile Types
+ * ========================================================================= */
+
+export type BreathHoldTestMode = 'bolt' | 'max-hold';
+
+export type AgeGroup = '18-29' | '30-44' | '45-59' | '60+';
+
+export type GenderIdentity = 'male' | 'female' | 'other';
+
+export type ActivityLevel = 'sedentary' | 'moderate' | 'athletic';
+
+export interface LungProfile {
+  ageGroup: AgeGroup;
+  gender: GenderIdentity;
+  activityLevel: ActivityLevel;
+  updatedAt?: number;
+}
+
+export interface BreathHoldRecord {
+  id: string;
+  mode: BreathHoldTestMode;
+  durationSeconds: number;
+  date: string; // Local YYYY-MM-DD
+  timestamp: number;
+  ratingLabel: string;
+  notes?: string;
+}
+
+/* =========================================================================
+ * Mood-to-Protocol Recommender Types
+ * ========================================================================= */
+
+export type CurrentMoodState =
+  | 'anxious'
+  | 'wired'
+  | 'tired'
+  | 'scattered'
+  | 'low'
+  | 'calm';
+
+export type TargetMoodState =
+  | 'calm'
+  | 'sleep'
+  | 'focus'
+  | 'energized'
+  | 'balanced';
+
+export type PracticeCondition =
+  | 'full-stomach'
+  | 'nasal-congestion'
+  | 'bedtime'
+  | 'bp-or-pregnancy'
+  | 'beginner';
+
+export interface MoodRecommendationQuery {
+  currentMood: CurrentMoodState;
+  targetMood: TargetMoodState;
+  availableMinutes: number;
+  conditions: PracticeCondition[];
+}
+
+export interface MoodRecommendationMatch {
+  technique: Technique;
+  score: number;
+  recommendedCycles: number;
+  estimatedMinutes: number;
+  reasons: string[];
+  cautionNote?: string;
 }

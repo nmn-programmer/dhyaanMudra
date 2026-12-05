@@ -1,40 +1,103 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
     // Helper Functions
     function isAuthenticated() {
       return request.auth != null;
     }
-    
+
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Main User Document & Subcollections
-    match /users/{userId} {
-      allow read: if isOwner(userId);
-      allow create, update: if isOwner(userId)
-        && (!('uid' in request.resource.data) || request.resource.data.uid == userId);
-      allow delete: if isOwner(userId);
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
 
-      // User Settings: /users/{userId}/settings/current
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidBreathHoldRecord(data) {
+      return data.keys().hasAll(['id', 'mode', 'durationSeconds', 'date', 'timestamp'])
+        && data.id is string && data.id.size() <= 128
+        && data.mode in ['bolt', 'max-hold']
+        && data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 600
+        && data.date is string && data.date.size() <= 32
+        && data.timestamp is number
+        && (!('ratingLabel' in data) || (data.ratingLabel is string && data.ratingLabel.size() <= 64))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300));
+    }
+
+    function isValidLungProfile(data) {
+      return data.keys().hasAll(['ageGroup', 'gender', 'activityLevel'])
+        && data.ageGroup in ['18-29', '30-44', '45-59', '60+']
+        && data.gender in ['male', 'female', 'other']
+        && data.activityLevel in ['sedentary', 'moderate', 'athletic'];
+    }
+
+    // Main User Document & Subcollections (strictly owner-isolated)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create, update: if isOwner(userId)
+        && isValidId(userId)
+        && (!('uid' in incoming()) || incoming().uid == userId);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // User Settings & Cycle Preferences: /users/{userId}/settings/{docId}
       match /settings/{docId} {
-        allow read, write: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow list: if isOwner(userId);
+        allow write: if isOwner(userId) && isValidId(docId);
       }
 
-      // User Aggregate Stats: /users/{userId}/stats/summary
+      // User Aggregate Stats: /users/{userId}/stats/{docId}
       match /stats/{docId} {
-        allow read, write: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow list: if isOwner(userId);
+        allow write: if isOwner(userId) && isValidId(docId);
       }
 
       // User Completed Sessions: /users/{userId}/sessions/{sessionId}
       match /sessions/{sessionId} {
-        allow read, write: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidId(sessionId)
+          && (!('techniqueName' in incoming()) || (incoming().techniqueName is string && incoming().techniqueName.size() <= 160));
+        allow delete: if isOwner(userId) && isValidId(sessionId);
       }
 
       // User Custom Breathing Rhythms: /users/{userId}/custom_techniques/{techniqueId}
       match /custom_techniques/{techniqueId} {
-        allow read, write: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(techniqueId);
+        allow list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidId(techniqueId)
+          && (!('name' in incoming()) || (incoming().name is string && incoming().name.size() <= 120));
+        allow delete: if isOwner(userId) && isValidId(techniqueId);
+      }
+
+      // User Lung Calibration Profile: /users/{userId}/profile/{docId}
+      match /profile/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(docId) && isValidLungProfile(incoming());
+        allow delete: if isOwner(userId) && isValidId(docId);
+      }
+
+      // User Breath Hold Tests: /users/{userId}/breath_hold_tests/{testId}
+      match /breath_hold_tests/{testId} {
+        allow get: if isOwner(userId) && isValidId(testId);
+        allow list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(testId) && isValidBreathHoldRecord(incoming());
+        allow delete: if isOwner(userId) && isValidId(testId);
       }
     }
   }

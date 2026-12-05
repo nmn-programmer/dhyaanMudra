@@ -29,7 +29,7 @@ export const BentoSection: React.FC<BentoSectionProps> = ({
   return (
     <section
       aria-labelledby={`bento-heading-${id}`}
-      className={`rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] transition-colors duration-200 ${className}`}
+      className={`rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] transition-all duration-200 ${className}`}
     >
       <div className="flex items-center justify-between gap-2 px-3.5 py-3">
         <button
@@ -41,7 +41,7 @@ export const BentoSection: React.FC<BentoSectionProps> = ({
           className="flex-1 flex items-center gap-2.5 text-left min-w-0 min-h-[36px] group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-xl"
         >
           {icon && (
-            <span className="w-8 h-8 rounded-xl bg-[var(--surface-subtle)] text-[var(--accent-ink)] flex items-center justify-center shrink-0 transition-transform duration-200 ease-apple group-hover:scale-105">
+            <span className="w-8 h-8 rounded-xl bg-[var(--surface-subtle)] shadow-[var(--shadow-inset)] text-[var(--accent-ink)] flex items-center justify-center shrink-0 transition-transform duration-200 ease-apple group-hover:scale-105">
               {icon}
             </span>
           )}

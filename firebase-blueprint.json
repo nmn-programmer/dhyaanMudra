@@ -1,0 +1,143 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated practitioner root document for Dhyaan Mudra.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 320 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 2048 },
+        "lastActiveAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Audio, visual, and session mechanics preferences stored at /users/{userId}/settings/current.",
+      "type": "object",
+      "properties": {
+        "audioGuidance": { "type": "string", "enum": ["singing-bowl", "zen-bell", "synth-hum", "silent"] },
+        "voiceGuidance": { "type": "string", "enum": ["none", "female", "male"] },
+        "ambientSound": { "type": "string", "enum": ["none", "brown-noise", "ocean-surge"] },
+        "ambientVolume": { "type": "number" },
+        "somaticFrequency": { "type": "string", "enum": ["none", "432hz", "528hz", "396hz"] },
+        "somaticFrequencyVolume": { "type": "number" },
+        "airflowBiofeedback": { "type": "boolean" },
+        "voiceVolume": { "type": "number" },
+        "hapticsEnabled": { "type": "boolean" },
+        "visualizerMode": { "type": "string", "enum": ["fluid-orb", "minimal-rings"] },
+        "themeMode": { "type": "string", "enum": ["dark", "light"] },
+        "wakeLockEnabled": { "type": "boolean" },
+        "prepCountdown": { "type": "boolean" },
+        "prepDuration": { "type": "number" },
+        "safetyFilter": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "UserStatsSummary": {
+      "title": "UserStatsSummary",
+      "description": "Aggregate practice streaks, totals, and unlocked achievements.",
+      "type": "object",
+      "properties": {
+        "totalMinutes": { "type": "number" },
+        "totalSessions": { "type": "number" },
+        "currentStreak": { "type": "number" },
+        "lastActiveDate": { "type": "string", "maxLength": 32 },
+        "totalHoldSeconds": { "type": "number" },
+        "unlockedAchievements": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "SessionRecord": {
+      "title": "SessionRecord",
+      "description": "Completed breathwork session log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 32 },
+        "timestamp": { "type": "number" },
+        "techniqueId": { "type": "string", "maxLength": 128 },
+        "techniqueName": { "type": "string", "maxLength": 160 },
+        "durationSeconds": { "type": "number" },
+        "completedCycles": { "type": "number" },
+        "holdSeconds": { "type": "number" },
+        "avgCycleSeconds": { "type": "number" }
+      },
+      "required": ["id", "date", "timestamp", "techniqueId", "durationSeconds"]
+    },
+    "CustomTechnique": {
+      "title": "CustomTechnique",
+      "description": "User-designed breathwork rhythm.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "target": { "type": "string", "enum": ["down-regulation", "coherence", "energy"] },
+        "steps": { "type": "array" },
+        "defaultCycles": { "type": "number" },
+        "isCustom": { "type": "boolean" }
+      },
+      "required": ["id", "name", "target", "steps"]
+    },
+    "LungProfile": {
+      "title": "LungProfile",
+      "description": "Optional demographic calibration (age group, gender, activity) for breath hold normative scoring.",
+      "type": "object",
+      "properties": {
+        "ageGroup": { "type": "string", "enum": ["18-29", "30-44", "45-59", "60+"] },
+        "gender": { "type": "string", "enum": ["male", "female", "other"] },
+        "activityLevel": { "type": "string", "enum": ["sedentary", "moderate", "athletic"] },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["ageGroup", "gender", "activityLevel"]
+    },
+    "BreathHoldRecord": {
+      "title": "BreathHoldRecord",
+      "description": "Individual BOLT or Maximal Breath Hold assessment entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "mode": { "type": "string", "enum": ["bolt", "max-hold"] },
+        "durationSeconds": { "type": "number" },
+        "date": { "type": "string", "maxLength": 32 },
+        "timestamp": { "type": "number" },
+        "ratingLabel": { "type": "string", "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["id", "mode", "durationSeconds", "date", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Root practitioner document isolated to the authenticated owner."
+    },
+    "/users/{userId}/settings/{docId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User application settings and cycle preferences."
+    },
+    "/users/{userId}/stats/{docId}": {
+      "schema": { "$ref": "#/entities/UserStatsSummary" },
+      "description": "Aggregate session counts, streaks, and achievement IDs."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/SessionRecord" },
+      "description": "Completed breathwork sessions history."
+    },
+    "/users/{userId}/custom_techniques/{techniqueId}": {
+      "schema": { "$ref": "#/entities/CustomTechnique" },
+      "description": "Custom rhythms created in Custom Pattern Studio."
+    },
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/LungProfile" },
+      "description": "Demographic calibration settings for breath-hold lung health evaluations."
+    },
+    "/users/{userId}/breath_hold_tests/{testId}": {
+      "schema": { "$ref": "#/entities/BreathHoldRecord" },
+      "description": "BOLT and Maximal Breath Hold assessment records."
+    }
+  }
+}

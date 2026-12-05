@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Search, X, Plus, Info, ShieldAlert, Sparkles, Wind, Flame, Layers, Check
+  Search, X, Plus, Info, ShieldAlert, Sparkles, Wind, Flame, Layers, Check, Compass
 } from 'lucide-react';
 import { OutcomeCategory, Technique } from '../types/breathwork';
 import { BentoSection } from './BentoSection';
@@ -14,6 +14,7 @@ interface ExploreBentoProps {
   onSelectTechnique: (tech: Technique) => void;
   onOpenInfoModal: (tech: Technique) => void;
   onOpenPatternStudio: () => void;
+  onOpenMoodRecommender: () => void;
   compact?: boolean;
 }
 
@@ -44,6 +45,7 @@ export const ExploreBento: React.FC<ExploreBentoProps> = ({
   onSelectTechnique,
   onOpenInfoModal,
   onOpenPatternStudio,
+  onOpenMoodRecommender,
   compact = false,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -145,8 +147,8 @@ export const ExploreBento: React.FC<ExploreBentoProps> = ({
         key={tech.id}
         className={`group relative rounded-xl border transition-all duration-200 ease-apple ${
           isSelected
-            ? 'bg-[var(--surface-active)] border-[var(--border-strong)] shadow-sm'
-            : 'bg-[var(--canvas-elevated)] border-[var(--border-hairline)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)]'
+            ? 'bg-[var(--surface-active)] border-[var(--border-strong)] shadow-[var(--shadow-card)]'
+            : 'bg-[var(--canvas-elevated)] border-[var(--border-hairline)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-card)]'
         }`}
       >
         <div className="flex items-start justify-between gap-2 p-3">
@@ -203,9 +205,9 @@ export const ExploreBento: React.FC<ExploreBentoProps> = ({
 
   return (
     <div className={`flex flex-col h-full min-h-0 ${compact ? 'gap-3' : 'gap-5'}`}>
-      {/* Search + Custom Studio Row */}
-      <div className="flex items-center gap-2 shrink-0">
-        <div className="relative flex-1">
+      {/* Search + Mood Guide + Custom Studio Row */}
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="relative flex-1 min-w-[140px]">
           <Search className="w-4 h-4 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
@@ -213,7 +215,7 @@ export const ExploreBento: React.FC<ExploreBentoProps> = ({
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search rhythms, goals, or pace..."
             aria-label="Search breathwork techniques"
-            className="w-full min-h-[40px] pl-9 pr-8 py-2 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-hairline)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none transition-colors"
+            className="w-full min-h-[40px] pl-9 pr-8 py-2 rounded-xl bg-[var(--surface-subtle)] shadow-[var(--shadow-inset)] border border-[var(--border-hairline)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none transition-colors"
           />
           {searchQuery && (
             <button
@@ -229,8 +231,18 @@ export const ExploreBento: React.FC<ExploreBentoProps> = ({
 
         <button
           type="button"
+          onClick={onOpenMoodRecommender}
+          title="Suggest a breathwork protocol based on mood, time, and conditions"
+          className="min-h-[40px] px-3 py-2 rounded-xl bg-[var(--surface-active)] hover:bg-[var(--surface-hover)] border border-[var(--border-strong)] text-[var(--accent-ink)] text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 whitespace-nowrap shrink-0 shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+        >
+          <Compass className="w-4 h-4 shrink-0 text-[var(--accent)]" />
+          <span>{compact ? 'Mood' : 'Mood Recommender'}</span>
+        </button>
+
+        <button
+          type="button"
           onClick={onOpenPatternStudio}
-          className="min-h-[40px] px-3 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 whitespace-nowrap shrink-0 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+          className="min-h-[40px] px-3 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 whitespace-nowrap shrink-0 shadow-[var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
         >
           <Plus className="w-4 h-4 shrink-0" />
           <span>{compact ? 'Custom' : 'Create Rhythm'}</span>

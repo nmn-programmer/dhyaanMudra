@@ -10,13 +10,16 @@ import {
   onAuthStateChanged,
   User
 } from '../firebase/firebase';
-import { AppSettings, AuthUser, Technique, UserStats } from '../types/breathwork';
+import { AppSettings, AuthUser, BreathHoldRecord, CyclePreferences, LungProfile, Technique, UserStats } from '../types/breathwork';
 import { cloudSync } from '../services/cloudSyncService';
 
 export interface CloudPulledPayload {
   settings?: AppSettings;
   customTechniques?: Technique[];
   stats?: UserStats;
+  lungProfile?: LungProfile;
+  breathHoldRecords?: BreathHoldRecord[];
+  cyclePreferences?: CyclePreferences;
 }
 
 interface AuthContextType {

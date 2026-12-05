@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   X, AlertTriangle, CheckCircle2, Info, HeartPulse,
-  Brain, Clock, Repeat, Play, Plus, Trash2, History, BookmarkCheck
+  Brain, Clock, Repeat, Play, Plus, Trash2, History, BookmarkCheck, ListChecks, ShieldOff, Utensils
 } from 'lucide-react';
 import { Technique } from '../types/breathwork';
 import {
@@ -135,7 +135,7 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
       aria-label={`${technique.name} details and cycle settings`}
     >
       <div
-        className="w-full sm:max-w-2xl md:max-w-3xl max-h-[92dvh] sm:max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-2xl p-5 sm:p-7 relative flex flex-col animate-sheet-in"
+        className="w-full sm:max-w-2xl md:max-w-3xl max-h-[92dvh] sm:max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] p-5 sm:p-7 relative flex flex-col animate-sheet-in"
         onClick={e => e.stopPropagation()}
       >
         {/* Header bar */}
@@ -179,38 +179,80 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
           </button>
         </div>
 
-        {/* Contraindication Alert */}
-        {technique.contraindications && technique.contraindications.length > 0 && (
-          <div className="mb-5 rounded-2xl bg-[var(--contrast-soft)] border border-[var(--contrast)]/35 p-4 text-sm text-[var(--ink-primary)] flex items-start gap-3">
+        {/* Who Should Avoid & Clinical Safety Advisory */}
+        {((technique.whoShouldAvoid && technique.whoShouldAvoid.length > 0) ||
+          (technique.contraindications && technique.contraindications.length > 0)) && (
+          <div className="mb-5 rounded-2xl bg-[var(--contrast-soft)] border border-[var(--contrast)]/35 shadow-[var(--shadow-card)] p-4 text-sm text-[var(--ink-primary)] flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-[var(--contrast)] shrink-0 mt-0.5" />
-            <div className="space-y-1">
+            <div className="space-y-1.5 flex-1">
               <strong className="font-semibold block text-[var(--contrast)] text-sm sm:text-base">
-                Safety &amp; Clinical Advisory
+                When &amp; Who Should NOT Do This
               </strong>
-              {technique.contraindications.map((contra, idx) => (
-                <p key={idx} className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-                  {contra}
-                </p>
-              ))}
+              {technique.whoShouldAvoid && technique.whoShouldAvoid.length > 0 && (
+                <ul className="space-y-1 text-xs sm:text-sm text-[var(--ink-primary)]">
+                  {technique.whoShouldAvoid.map((item, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <ShieldOff className="w-3.5 h-3.5 text-[var(--contrast)] shrink-0 mt-1" />
+                      <span className="leading-relaxed">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {technique.contraindications && technique.contraindications.length > 0 && (
+                <div className="space-y-1 pt-0.5">
+                  {technique.contraindications.map((contra, idx) => (
+                    <p key={idx} className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+                      {contra}
+                    </p>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
 
         {/* Biological Mechanism */}
-        <div className="mb-5 bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] rounded-2xl p-4 sm:p-5">
+        <div className="mb-5 bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] rounded-2xl p-4 sm:p-5">
           <div className="flex items-center gap-2 mb-2.5 text-[var(--accent-ink)]">
             <Brain className="w-5 h-5 text-[var(--accent)]" />
             <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
-              Biological &amp; Neurological Mechanism
+              What It Does · Biological Mechanism
             </h3>
           </div>
-          <div className="text-sm sm:text-base text-[var(--ink-primary)] leading-relaxed p-3.5 sm:p-4 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)]">
+          <div className="text-sm sm:text-base text-[var(--ink-primary)] leading-relaxed p-3.5 sm:p-4 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-inset)]">
             {technique.science}
           </div>
         </div>
 
+        {/* How to Perform (Step-by-step execution) */}
+        {technique.howToSteps && technique.howToSteps.length > 0 && (
+          <div className="mb-5 bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] rounded-2xl p-4 sm:p-5">
+            <div className="flex items-center gap-2 mb-3 text-[var(--accent-ink)]">
+              <ListChecks className="w-5 h-5 text-[var(--accent)]" />
+              <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
+                How to Perform Properly
+              </h3>
+            </div>
+            <ol className="space-y-2">
+              {technique.howToSteps.map((stepText, idx) => (
+                <li
+                  key={idx}
+                  className="flex items-start gap-3 p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)]"
+                >
+                  <span className="w-6 h-6 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-ink)] font-mono tabular-nums text-xs font-bold flex items-center justify-center shrink-0">
+                    {idx + 1}
+                  </span>
+                  <span className="text-xs sm:text-sm text-[var(--ink-primary)] leading-relaxed">
+                    {stepText}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+
         {/* Proportional Phase Architecture */}
-        <div className="mb-5 bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] rounded-2xl p-4 sm:p-5">
+        <div className="mb-5 bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] rounded-2xl p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2 mb-3">
             <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-[var(--ink-secondary)] flex items-center gap-2">
               <HeartPulse className="w-4 h-4 text-[var(--accent)]" />
@@ -264,9 +306,9 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
           </div>
         </div>
 
-        {/* Benefits & Application */}
+        {/* Benefits, Timing & Stomach Guidance */}
         <div className="mb-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div className="bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] rounded-2xl p-4">
+          <div className="bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] rounded-2xl p-4">
             <h4 className="text-sm font-semibold text-[var(--accent-ink)] mb-2.5 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[var(--accent)]" />
               <span>Primary Benefits</span>
@@ -279,18 +321,63 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
                 </li>
               ))}
             </ul>
+            {technique.expectedSensations && (
+              <div className="mt-3 pt-3 border-t border-[var(--border-hairline)]">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)] block mb-1">
+                  Normal Sensations
+                </span>
+                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                  {technique.expectedSensations}
+                </p>
+              </div>
+            )}
           </div>
 
-          <div className="bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] rounded-2xl p-4">
-            <h4 className="text-sm font-semibold text-[var(--ink-primary)] mb-2.5 flex items-center gap-2">
-              <Info className="w-4 h-4 text-[var(--teal)]" />
-              <span>Application &amp; Timing</span>
+          <div className="bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] rounded-2xl p-4 space-y-3">
+            <h4 className="text-sm font-semibold text-[var(--ink-primary)] flex items-center gap-2">
+              <Clock className="w-4 h-4 text-[var(--teal)]" />
+              <span>When to Do &amp; Stomach State</span>
             </h4>
-            <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed mb-3">
-              {technique.description}
-            </p>
+
+            {technique.timingGuidance ? (
+              <div className="space-y-2 text-xs sm:text-sm">
+                <div className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border-hairline)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                    Best Time of Day
+                  </div>
+                  <div className="text-[var(--ink-primary)] font-medium mt-0.5">
+                    {technique.timingGuidance.bestTime}
+                  </div>
+                </div>
+
+                <div
+                  className={`p-2.5 rounded-xl border ${
+                    technique.timingGuidance.stomachState === 'empty-stomach'
+                      ? 'bg-[var(--contrast-soft)] border-[var(--contrast)]/35'
+                      : 'bg-[var(--surface)] border-[var(--border-hairline)]'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                    <Utensils className="w-3 h-3" />
+                    <span>Stomach Requirement</span>
+                  </div>
+                  <div className="text-[var(--ink-primary)] font-semibold mt-0.5">
+                    {technique.timingGuidance.stomachLabel}
+                  </div>
+                </div>
+
+                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                  {technique.timingGuidance.note}
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+                {technique.description}
+              </p>
+            )}
+
             {technique.recommendedMinutes && (
-              <div className="text-xs font-mono tabular-nums text-[var(--accent-ink)] flex items-center gap-1.5">
+              <div className="text-xs font-mono tabular-nums text-[var(--accent-ink)] flex items-center gap-1.5 pt-1">
                 <Clock className="w-3.5 h-3.5" />
                 <span>Recommended: {technique.recommendedMinutes} minutes daily</span>
               </div>

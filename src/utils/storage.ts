@@ -1,18 +1,32 @@
 /**
  * LocalStorage & Offline Data Management
  * Hardened with defensive schema validation, local-calendar streak calculation,
- * and automatic achievement evaluation.
+ * breath-hold respiratory record persistence, and unified JSON backup/restore.
  */
 
-import { AppSettings, Technique, UserStats, SessionRecord, OutcomeCategory, CyclePreferences, ThemeMode } from '../types/breathwork';
+import {
+  AppSettings,
+  BreathHoldRecord,
+  BreathHoldTestMode,
+  CyclePreferences,
+  LungProfile,
+  OutcomeCategory,
+  SessionRecord,
+  Technique,
+  ThemeMode,
+  UserStats,
+} from '../types/breathwork';
 import { DEFAULT_TECHNIQUES } from '../data/techniques';
 import { ACHIEVEMENT_DEFINITIONS, Achievement } from '../types/achievements';
-import { setIdbItem, STORES } from './indexedDb';
+import { DEFAULT_LUNG_PROFILE, evaluateBreathHold } from './breathHoldNorms';
+import { clearAllIdbStores, setIdbItem, STORES } from './indexedDb';
 
 const SETTINGS_KEY = 'aetheria_settings_v1';
 const CUSTOM_TECHNIQUES_KEY = 'aetheria_custom_techniques_v1';
 const STATS_KEY = 'aetheria_stats_v1';
 const CYCLE_PREFS_KEY = 'dhyaan_cycle_prefs_v1';
+const LUNG_PROFILE_KEY = 'dhyaan_lung_profile_v1';
+const BREATH_HOLD_KEY = 'dhyaan_breath_hold_records_v1';
 
 export function getLocalDateKey(date: Date = new Date()): string {
   const y = date.getFullYear();
@@ -23,7 +37,6 @@ export function getLocalDateKey(date: Date = new Date()): string {
 
 function normalizeThemeMode(val: unknown): ThemeMode {
   if (val === 'light') return 'light';
-  // Migrate legacy 'reactive' / 'oled' cleanly to Botanical Dark
   return 'dark';
 }
 
@@ -41,7 +54,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   somaticFrequency: 'none',
   somaticFrequencyVolume: 0.35,
   airflowBiofeedback: true,
-  voicePacing: 'soothing',
+  voicePacing: 'natural',
   voiceVolume: 0.95,
   hapticsEnabled: true,
   visualizerMode: 'fluid-orb',
@@ -72,9 +85,7 @@ export function sanitizeSettings(raw: Partial<AppSettings> | Record<string, unkn
   const validAcoustic: string[] = ['singing-bowl', 'zen-bell', 'synth-hum', 'silent'];
   const validVoice: string[] = ['none', 'female', 'male'];
   const validFreqs: string[] = ['none', '432hz', '528hz', '396hz'];
-  const validPacing: string[] = ['soothing', 'natural', 'crisp'];
 
-  // Migrate legacy combined audioGuidance ('voice-female' / 'voice-male') cleanly
   let audioGuidance: AppSettings['audioGuidance'] = validAcoustic.includes(rawAudio)
     ? (rawAudio as AppSettings['audioGuidance'])
     : DEFAULT_SETTINGS.audioGuidance;
@@ -96,20 +107,41 @@ export function sanitizeSettings(raw: Partial<AppSettings> | Record<string, unkn
   return {
     audioGuidance,
     voiceGuidance,
-    ambientSound: ['none', 'brown-noise', 'ocean-surge'].includes(String(parsed.ambientSound)) ? (parsed.ambientSound as AppSettings['ambientSound']) : DEFAULT_SETTINGS.ambientSound,
-    ambientVolume: typeof parsed.ambientVolume === 'number' ? Math.max(0, Math.min(1, parsed.ambientVolume)) : DEFAULT_SETTINGS.ambientVolume,
-    somaticFrequency: validFreqs.includes(String(parsed.somaticFrequency)) ? (parsed.somaticFrequency as AppSettings['somaticFrequency']) : DEFAULT_SETTINGS.somaticFrequency,
-    somaticFrequencyVolume: typeof parsed.somaticFrequencyVolume === 'number' ? Math.max(0, Math.min(1, parsed.somaticFrequencyVolume)) : DEFAULT_SETTINGS.somaticFrequencyVolume,
-    airflowBiofeedback: typeof parsed.airflowBiofeedback === 'boolean' ? parsed.airflowBiofeedback : DEFAULT_SETTINGS.airflowBiofeedback,
-    voicePacing: validPacing.includes(String(parsed.voicePacing)) ? (parsed.voicePacing as AppSettings['voicePacing']) : DEFAULT_SETTINGS.voicePacing,
-    voiceVolume: typeof parsed.voiceVolume === 'number' ? Math.max(0, Math.min(1, parsed.voiceVolume)) : DEFAULT_SETTINGS.voiceVolume,
-    hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : DEFAULT_SETTINGS.hapticsEnabled,
-    visualizerMode: ['fluid-orb', 'minimal-rings'].includes(String(parsed.visualizerMode)) ? (parsed.visualizerMode as AppSettings['visualizerMode']) : DEFAULT_SETTINGS.visualizerMode,
+    ambientSound: ['none', 'brown-noise', 'ocean-surge'].includes(String(parsed.ambientSound))
+      ? (parsed.ambientSound as AppSettings['ambientSound'])
+      : DEFAULT_SETTINGS.ambientSound,
+    ambientVolume: typeof parsed.ambientVolume === 'number'
+      ? Math.max(0, Math.min(1, parsed.ambientVolume))
+      : DEFAULT_SETTINGS.ambientVolume,
+    somaticFrequency: validFreqs.includes(String(parsed.somaticFrequency))
+      ? (parsed.somaticFrequency as AppSettings['somaticFrequency'])
+      : DEFAULT_SETTINGS.somaticFrequency,
+    somaticFrequencyVolume: typeof parsed.somaticFrequencyVolume === 'number'
+      ? Math.max(0, Math.min(1, parsed.somaticFrequencyVolume))
+      : DEFAULT_SETTINGS.somaticFrequencyVolume,
+    airflowBiofeedback: typeof parsed.airflowBiofeedback === 'boolean'
+      ? parsed.airflowBiofeedback
+      : DEFAULT_SETTINGS.airflowBiofeedback,
+    // Cadence selector removed in UI; keep single calm natural pacing while staying schema-compatible
+    voicePacing: 'natural',
+    voiceVolume: typeof parsed.voiceVolume === 'number'
+      ? Math.max(0, Math.min(1, parsed.voiceVolume))
+      : DEFAULT_SETTINGS.voiceVolume,
+    hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean'
+      ? parsed.hapticsEnabled
+      : DEFAULT_SETTINGS.hapticsEnabled,
+    visualizerMode: ['fluid-orb', 'minimal-rings'].includes(String(parsed.visualizerMode))
+      ? (parsed.visualizerMode as AppSettings['visualizerMode'])
+      : DEFAULT_SETTINGS.visualizerMode,
     themeMode: normalizeThemeMode(parsed.themeMode),
-    wakeLockEnabled: typeof parsed.wakeLockEnabled === 'boolean' ? parsed.wakeLockEnabled : DEFAULT_SETTINGS.wakeLockEnabled,
+    wakeLockEnabled: typeof parsed.wakeLockEnabled === 'boolean'
+      ? parsed.wakeLockEnabled
+      : DEFAULT_SETTINGS.wakeLockEnabled,
     prepCountdown: prepDuration > 0,
     prepDuration,
-    safetyFilter: typeof parsed.safetyFilter === 'boolean' ? parsed.safetyFilter : DEFAULT_SETTINGS.safetyFilter,
+    safetyFilter: typeof parsed.safetyFilter === 'boolean'
+      ? parsed.safetyFilter
+      : DEFAULT_SETTINGS.safetyFilter,
   };
 }
 
@@ -235,6 +267,120 @@ export function getAllTechniques(safetyFilter = false, outcomeFilter: OutcomeCat
 
   return all;
 }
+
+/* =========================================================================
+ * Lung Profile & Breath Hold Test Storage
+ * ========================================================================= */
+
+export function sanitizeLungProfile(raw: unknown): LungProfile {
+  if (!raw || typeof raw !== 'object') return DEFAULT_LUNG_PROFILE;
+  const p = raw as Record<string, unknown>;
+  const validAge = ['18-29', '30-44', '45-59', '60+'].includes(String(p.ageGroup))
+    ? (p.ageGroup as LungProfile['ageGroup'])
+    : DEFAULT_LUNG_PROFILE.ageGroup;
+  const validGender = ['male', 'female', 'other'].includes(String(p.gender))
+    ? (p.gender as LungProfile['gender'])
+    : DEFAULT_LUNG_PROFILE.gender;
+  const validActivity = ['sedentary', 'moderate', 'athletic'].includes(String(p.activityLevel))
+    ? (p.activityLevel as LungProfile['activityLevel'])
+    : DEFAULT_LUNG_PROFILE.activityLevel;
+
+  return {
+    ageGroup: validAge,
+    gender: validGender,
+    activityLevel: validActivity,
+    updatedAt: typeof p.updatedAt === 'number' ? p.updatedAt : undefined,
+  };
+}
+
+export function loadLungProfile(): LungProfile {
+  try {
+    const raw = localStorage.getItem(LUNG_PROFILE_KEY);
+    if (!raw) return DEFAULT_LUNG_PROFILE;
+    return sanitizeLungProfile(JSON.parse(raw));
+  } catch {
+    return DEFAULT_LUNG_PROFILE;
+  }
+}
+
+export function saveLungProfile(profile: LungProfile): LungProfile {
+  const clean = sanitizeLungProfile({ ...profile, updatedAt: Date.now() });
+  try {
+    localStorage.setItem(LUNG_PROFILE_KEY, JSON.stringify(clean));
+    setIdbItem(STORES.SETTINGS, 'lung_profile', clean).catch(() => {});
+  } catch {
+    // Ignore
+  }
+  return clean;
+}
+
+export function loadBreathHoldRecords(): BreathHoldRecord[] {
+  try {
+    const raw = localStorage.getItem(BREATH_HOLD_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        r =>
+          r &&
+          typeof r.id === 'string' &&
+          (r.mode === 'bolt' || r.mode === 'max-hold') &&
+          typeof r.durationSeconds === 'number'
+      )
+      .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+  } catch {
+    return [];
+  }
+}
+
+export function saveBreathHoldRecords(records: BreathHoldRecord[]): void {
+  try {
+    const sorted = [...records].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 200);
+    localStorage.setItem(BREATH_HOLD_KEY, JSON.stringify(sorted));
+  } catch {
+    // Ignore
+  }
+}
+
+export function recordBreathHoldTest(
+  mode: BreathHoldTestMode,
+  durationSeconds: number,
+  profile: LungProfile,
+  notes?: string
+): { record: BreathHoldRecord; allRecords: BreathHoldRecord[] } {
+  const now = new Date();
+  const cleanDuration = Number(Math.max(0.5, Math.min(600, durationSeconds)).toFixed(1));
+  const evaluation = evaluateBreathHold(mode, cleanDuration, profile);
+
+  const newRecord: BreathHoldRecord = {
+    id: `bh_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+    mode,
+    durationSeconds: cleanDuration,
+    date: getLocalDateKey(now),
+    timestamp: now.getTime(),
+    ratingLabel: evaluation.tierLabel,
+    ...(notes && notes.trim() ? { notes: notes.trim().slice(0, 300) } : {}),
+  };
+
+  const current = loadBreathHoldRecords();
+  const updated = [newRecord, ...current].slice(0, 200);
+  saveBreathHoldRecords(updated);
+  setIdbItem(STORES.BREATH_HOLD_TESTS, null, newRecord).catch(() => {});
+
+  return { record: newRecord, allRecords: updated };
+}
+
+export function deleteBreathHoldRecord(id: string): BreathHoldRecord[] {
+  const current = loadBreathHoldRecords();
+  const updated = current.filter(r => r.id !== id);
+  saveBreathHoldRecords(updated);
+  return updated;
+}
+
+/* =========================================================================
+ * User Stats & Session History
+ * ========================================================================= */
 
 export function loadUserStats(): UserStats {
   try {
@@ -588,12 +734,15 @@ export function computeEnhancedAnalytics(stats: UserStats): EnhancedAnalytics {
 export function exportAllDataAsJSON(): string {
   const exportPayload = {
     app: 'Dhyaan Mudra',
+    schemaVersion: 2,
     exportTimestamp: Date.now(),
     exportDate: new Date().toISOString(),
     settings: loadSettings(),
     stats: loadUserStats(),
     customTechniques: loadCustomTechniques(),
     cyclePreferences: loadCyclePreferences(),
+    lungProfile: loadLungProfile(),
+    breathHoldRecords: loadBreathHoldRecords(),
   };
   return JSON.stringify(exportPayload, null, 2);
 }
@@ -615,11 +764,33 @@ export function importDataFromJSON(jsonString: string): boolean {
     if (data.cyclePreferences && typeof data.cyclePreferences === 'object') {
       saveCyclePreferences(data.cyclePreferences);
     }
+    if (data.lungProfile && typeof data.lungProfile === 'object') {
+      saveLungProfile(sanitizeLungProfile(data.lungProfile));
+    }
+    if (Array.isArray(data.breathHoldRecords)) {
+      saveBreathHoldRecords(data.breathHoldRecords);
+    }
     return true;
   } catch (err) {
     console.error('Failed to import JSON backup:', err);
     return false;
   }
+}
+
+/**
+ * Triggers a browser download of all local Sanctuary data as JSON.
+ */
+export function downloadSanctuaryBackup(): void {
+  const jsonStr = exportAllDataAsJSON();
+  const blob = new Blob([jsonStr], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `dhyaan-mudra-backup-${getLocalDateKey()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 export function wipeAllDataAndReset(): void {
@@ -628,6 +799,9 @@ export function wipeAllDataAndReset(): void {
     localStorage.removeItem(CUSTOM_TECHNIQUES_KEY);
     localStorage.removeItem(STATS_KEY);
     localStorage.removeItem(CYCLE_PREFS_KEY);
+    localStorage.removeItem(LUNG_PROFILE_KEY);
+    localStorage.removeItem(BREATH_HOLD_KEY);
+    void clearAllIdbStores();
   } catch (err) {
     console.error('Failed to wipe data:', err);
   }

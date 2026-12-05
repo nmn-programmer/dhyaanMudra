@@ -1,5 +1,6 @@
 /**
- * Seeded Evidence-Based Breathwork Routines & Outcome Mappings
+ * Seeded Evidence-Based Breathwork Routines, Outcome Mappings,
+ * and Structured Clinical Guidance (How-To, Timing/Stomach State, and Exclusions).
  */
 
 import { Technique } from '../types/breathwork';
@@ -35,6 +36,25 @@ export const DEFAULT_TECHNIQUES: Technique[] = [
       'Mild caution if prone to severe asthma or respiratory distress',
       'Do not practice while operating machinery or driving',
     ],
+    howToSteps: [
+      'Sit upright with a relaxed spine or lie flat in bed before sleep.',
+      'Rest the tip of your tongue gently against the ridge behind your upper front teeth.',
+      'Inhale quietly through your nose for 4 seconds, allowing your lower belly to rise.',
+      'Hold softly for 7 seconds without clamping your throat or tensing your shoulders.',
+      'Exhale audibly through slightly pursed lips ("whoosh" sound) for 8 full seconds.',
+    ],
+    timingGuidance: {
+      bestTime: 'Evening, bedtime, or moments of acute stress',
+      stomachState: 'anytime',
+      stomachLabel: 'Safe after meals (gentle)',
+      note: 'Ideal 15–30 minutes before sleep or right after a stressful trigger. Avoid right before high-alertness tasks or driving.',
+    },
+    whoShouldAvoid: [
+      'Anyone driving, operating machinery, or standing in deep water (causes rapid drowsiness).',
+      'Individuals experiencing acute asthma flare-ups or severe air hunger (shorten hold to 3–4s if needed).',
+      'First-time practitioners should cap at 4 cycles until comfortable with the 7s retention.',
+    ],
+    expectedSensations: 'Warm heaviness in limbs, slower heartbeat, subtle drowsiness, or brief mild lightheadedness on your first 1–2 sessions.',
   },
   {
     id: 'box-breathing',
@@ -65,6 +85,24 @@ export const DEFAULT_TECHNIQUES: Technique[] = [
     contraindications: [
       'Shorten holds to 2–3s if experiencing acute shortness of breath or during late-stage pregnancy',
     ],
+    howToSteps: [
+      'Sit upright with both feet flat on the floor and shoulders dropped away from your ears.',
+      'Inhale smoothly through your nose for 4 seconds, filling the lower ribs first.',
+      'Pause at the top of the breath for 4 seconds with an open, relaxed throat.',
+      'Exhale steadily through the nose (or soft lips) for 4 seconds until comfortably empty.',
+      'Rest in empty stillness for 4 seconds without gasping before starting the next square.',
+    ],
+    timingGuidance: {
+      bestTime: 'Morning, pre-meeting, midday focus reset, or pre-performance',
+      stomachState: 'anytime',
+      stomachLabel: 'Anytime · Light meal friendly',
+      note: 'Works equally well at your desk before demanding cognitive work or between stressful meetings.',
+    },
+    whoShouldAvoid: [
+      'Late-stage pregnancy or anyone prone to panic from empty-lung holds (use Triangle Breathing or drop holds to 2s).',
+      'Individuals with uncontrolled severe hypertension should keep holds effortless without straining.',
+    ],
+    expectedSensations: 'Steady mental clarity, grounded chest stillness, and a subtle sensation of balanced alertness.',
   },
   {
     id: 'resonance-coherent',
@@ -93,6 +131,24 @@ export const DEFAULT_TECHNIQUES: Technique[] = [
     contraindications: [
       'None. Safe for all populations when performed comfortably without force',
     ],
+    howToSteps: [
+      'Sit comfortably or recline with one hand resting lightly on your navel.',
+      'Breathe strictly through your nose if comfortable, keeping jaw and forehead soft.',
+      'Inhale continuously for 5.5 seconds—imagine a smooth wave filling the diaphragm, not the upper chest.',
+      'Turn smoothly at the top with zero pause and exhale effortlessly for 5.5 seconds.',
+      'Maintain a seamless circular rhythm like a slow ocean tide.',
+    ],
+    timingGuidance: {
+      bestTime: 'Anytime · Ideal for 10–20 min daily morning or evening meditation',
+      stomachState: 'anytime',
+      stomachLabel: 'Safe anytime (no holds)',
+      note: 'Because there are no breath holds or forceful contractions, this is safe even shortly after eating.',
+    },
+    whoShouldAvoid: [
+      'Virtually no exclusions—safe for beginners, seniors, and pregnancy when kept effortless.',
+      'If 5.5s feels slightly long at first, shorten slightly in Custom Studio (e.g., 4.5s in / 4.5s out).',
+    ],
+    expectedSensations: 'Smooth rhythmic warmth, calm steady focus, and effortless meditative flow.',
   },
   {
     id: 'physiological-sigh',
@@ -122,6 +178,23 @@ export const DEFAULT_TECHNIQUES: Technique[] = [
     contraindications: [
       'Safe for all healthy individuals. Stop if feeling hyperventilated',
     ],
+    howToSteps: [
+      'Take one deep, unhurried breath in through your nose until your lungs feel ~80% full.',
+      'Without exhaling, immediately take a sharp second "top-off" sniff through the nose to expand the upper lungs.',
+      'Part your lips and sigh all the air out slowly and completely for ~6 seconds.',
+      'Allow your shoulders to drop heavily on every exhale.',
+    ],
+    timingGuidance: {
+      bestTime: 'Anytime during acute stress, frustration, or pre-sleep decompression',
+      stomachState: 'anytime',
+      stomachLabel: 'Anytime · Real-time rescue',
+      note: 'Designed for immediate in-the-moment autonomic reset—even 2 to 3 cycles work rapidly.',
+    },
+    whoShouldAvoid: [
+      'Avoid doing 15+ continuous rapid cycles if prone to dizziness or tingling from rapid CO2 drop.',
+      'Keep the double inhale nasal and gentle if you have acute rib or chest wall soreness.',
+    ],
+    expectedSensations: 'Immediate chest release and noticeable heart-rate slowing after 1–3 sighs.',
   },
   {
     id: 'awakening-breath',
@@ -151,6 +224,26 @@ export const DEFAULT_TECHNIQUES: Technique[] = [
     contraindications: [
       'PRECAUTION: Avoid if pregnant, have uncontrolled hypertension, cardiovascular disease, hernia, glaucoma, or history of seizures/epilepsy.',
     ],
+    howToSteps: [
+      'Sit upright with a straight spine (never lie down or slouch).',
+      'Keep your chest and shoulders still; all pumping motion happens in the lower abdomen.',
+      'Inhale briskly through the nose by relaxing and expanding the belly.',
+      'Exhale firmly through the nose by drawing the navel briskly inward toward the spine.',
+      'End with 2 slow, quiet recovery breaths to settle.',
+    ],
+    timingGuidance: {
+      bestTime: 'Morning after waking or mid-afternoon energy slump (avoid within 4h of bedtime)',
+      stomachState: 'empty-stomach',
+      stomachLabel: 'Empty stomach required (2–3h post-meal)',
+      note: 'Strong abdominal contractions can cause nausea or reflux if practiced after eating.',
+    },
+    whoShouldAvoid: [
+      'Pregnancy or menstruation (intense abdominal pumping).',
+      'Uncontrolled high blood pressure, heart disease, recent abdominal surgery, or abdominal hernia.',
+      'Glaucoma, detached retina, epilepsy/seizure history, or severe vertigo.',
+      'Anyone within 2 hours of a heavy meal or right before bed.',
+    ],
+    expectedSensations: 'Body warmth, crisp alertness, mild facial flushing, or light finger tingling (stop immediately if dizzy).',
   },
   {
     id: 'nadi-shodhana',
@@ -181,6 +274,24 @@ export const DEFAULT_TECHNIQUES: Technique[] = [
     contraindications: [
       'Keep holds gentle if feeling stuffy or breathless',
     ],
+    howToSteps: [
+      'Sit comfortably upright; rest your left hand on your knee.',
+      'Bring your right hand in Vishnu Mudra (index and middle finger folded gently inward, or rested on the brow).',
+      'Close your right nostril softly with your thumb and inhale smoothly through the left nostril (4s).',
+      'Close both nostrils lightly with thumb and ring finger for a calm retention (4s).',
+      'Release the right thumb and exhale slowly through the right nostril (4s), then pause gently (4s) before alternating.',
+    ],
+    timingGuidance: {
+      bestTime: 'Morning meditation, study prep, or evening transition after work',
+      stomachState: 'light-meal-ok',
+      stomachLabel: 'Best light/empty · Wait 45m after heavy meals',
+      note: 'Especially effective before creative work, exams, or meditation when the mind feels scattered.',
+    },
+    whoShouldAvoid: [
+      'Active cold, sinusitis, or blocked nasal passages (never force breath against congestion).',
+      'Individuals with severe septal deviation that causes strain when closing one nostril.',
+    ],
+    expectedSensations: 'Clearer nasal airflow, quiet inner poise, and calmer left-right mental focus.',
   },
   {
     id: '4-4-8-vagus',
@@ -210,6 +321,23 @@ export const DEFAULT_TECHNIQUES: Technique[] = [
     contraindications: [
       'None. Safe for all adults',
     ],
+    howToSteps: [
+      'Lie back comfortably with lights dimmed or sit with full back support.',
+      'Inhale gently through your nose for 4 seconds without lifting your shoulders.',
+      'Hold lightly for 4 seconds—keep jaw unclenched and tongue relaxed.',
+      'Exhale in a thin, controlled stream through nose or soft lips for 8 full seconds.',
+    ],
+    timingGuidance: {
+      bestTime: 'Bedtime, midnight awakenings, or high-evening wind-down',
+      stomachState: 'anytime',
+      stomachLabel: 'Safe anytime · Bedtime ready',
+      note: 'Easier entry point than 4-7-8 if a 7-second hold feels too long right before sleep.',
+    },
+    whoShouldAvoid: [
+      'Do not use while driving or when needing peak physical reaction speed.',
+      'If 8s exhale feels strained, pace the airflow gently from the very first second.',
+    ],
+    expectedSensations: 'Heavy eyelids, slowed pulse, and deep parasympathetic release.',
   },
   {
     id: '7-11-calm',
@@ -237,6 +365,23 @@ export const DEFAULT_TECHNIQUES: Technique[] = [
     contraindications: [
       'Do not strain to reach 11s; if needed, scale down to 5s in, 8s out',
     ],
+    howToSteps: [
+      'Sit securely or lean against a wall/chair back; uncross legs.',
+      'Inhale slowly down into your lower belly and sides of the ribcage for 7 seconds.',
+      'Without holding, immediately release air through barely parted lips like cooling hot tea for 11 seconds.',
+      'Focus solely on keeping the exhale whisper-quiet and smooth.',
+    ],
+    timingGuidance: {
+      bestTime: 'During high anxiety, overwhelm, or post-work decompression',
+      stomachState: 'anytime',
+      stomachLabel: 'Anytime · No breath holds',
+      note: 'Because there are zero breath holds, it avoids triggering air-hunger panic during anxious episodes.',
+    },
+    whoShouldAvoid: [
+      'People with severely reduced lung capacity (COPD/acute asthma) who find 7–11s too long—scale proportionally to 4s/6s or 5s/8s.',
+      'Stop if forcing the exhale creates chest tightness.',
+    ],
+    expectedSensations: 'Gradual drop in chest tightness, quieter racing thoughts, and slower breathing cadence.',
   },
   {
     id: 'triangle-breath',
@@ -262,6 +407,25 @@ export const DEFAULT_TECHNIQUES: Technique[] = [
     cons: [
       'Lacks the empty hold of Box Breathing',
     ],
+    contraindications: [
+      'None when practiced comfortably at your natural pace',
+    ],
+    howToSteps: [
+      'Sit balanced with neck aligned over shoulders and hands resting on your lap.',
+      'Visualize tracing up the first side of a triangle as you inhale through the nose for 4 seconds.',
+      'Hold gently at the top apex for 4 seconds without stiffening your ribcage.',
+      'Trace down the third side as you exhale evenly through the nose for 4 seconds.',
+    ],
+    timingGuidance: {
+      bestTime: 'Anytime · Beginner-friendly daily grounding',
+      stomachState: 'anytime',
+      stomachLabel: 'Safe anytime',
+      note: 'Excellent starter rhythm if Box Breathing’s empty-lung hold feels uncomfortable.',
+    },
+    whoShouldAvoid: [
+      'No strict exclusions; keep holds soft and non-straining during pregnancy or breathlessness.',
+    ],
+    expectedSensations: 'Calm mental centering and smooth transition out of scattered multitasking.',
   },
   {
     id: 'buteyko-light',
@@ -291,6 +455,23 @@ export const DEFAULT_TECHNIQUES: Technique[] = [
     contraindications: [
       'Avoid long control pauses if pregnant, have severe asthma, or uncontrolled hypertension',
     ],
+    howToSteps: [
+      'Keep your mouth closed throughout—breathe exclusively through the nose.',
+      'Take a very small, silent 3s nasal inhale—roughly 20% less air than usual.',
+      'Let the breath fall out passively for 4s without pushing.',
+      'Pause comfortably empty for 4s until you feel only a mild, manageable desire to breathe.',
+    ],
+    timingGuidance: {
+      bestTime: 'Morning, pre-workout nasal prep, or evening nasal decongesting',
+      stomachState: 'light-meal-ok',
+      stomachLabel: 'Light/empty stomach preferred',
+      note: 'Ideal for improving baseline BOLT scores and retraining chronic mouth breathing.',
+    },
+    whoShouldAvoid: [
+      'Pregnancy, uncontrolled hypertension, recent cardiac events, or severe panic disorder triggered by air hunger.',
+      'Do not push into severe gasping—air hunger should stay strictly light and tolerable.',
+    ],
+    expectedSensations: 'Slight warm air hunger, gradual sinus opening, and increased saliva/warmth in hands (sign of vasodilation).',
   },
   {
     id: 'tummo-power',
@@ -319,5 +500,23 @@ export const DEFAULT_TECHNIQUES: Technique[] = [
     contraindications: [
       'CRITICAL: NEVER practice in water, driving, or standing up. Contraindicated for epilepsy, pregnancy, high blood pressure, and cardiovascular conditions.',
     ],
+    howToSteps: [
+      'Always sit supported or lie safely flat on a mat/bed—NEVER stand or sit near water.',
+      'Inhale deeply in a smooth wave: expand belly first, then chest, then upper collarbones (2.5s).',
+      'Simply open the mouth or nose and let the air drop out passively—do not push it out (1.5s).',
+      'After finishing your cycles, take one slow calm breath and rest quietly for 30 seconds.',
+    ],
+    timingGuidance: {
+      bestTime: 'Early morning on waking (never right before bed)',
+      stomachState: 'empty-stomach',
+      stomachLabel: 'Strictly empty stomach (3h post-meal)',
+      note: 'Deep rapid diaphragmatic expansion requires an empty stomach for comfort and safety.',
+    },
+    whoShouldAvoid: [
+      'CRITICAL: NEVER practice in or near water (pool/bath/cold plunge), while driving, or standing.',
+      'Pregnancy, epilepsy/seizure history, uncontrolled hypertension, coronary artery disease, or history of stroke/aneurysm.',
+      'Severe panic disorder or cold urticaria.',
+    ],
+    expectedSensations: 'Noticeable tingling in fingers/lips, temporary lightheadedness, internal heat surge, and emotional release.',
   },
 ];

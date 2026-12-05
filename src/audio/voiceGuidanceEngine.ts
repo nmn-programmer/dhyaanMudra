@@ -320,9 +320,8 @@ class VoiceGuidanceEngine {
       this.stopActiveSynth();
 
       const now = ctx.currentTime + 0.015;
-      const pacing = options.pacing || 'soothing';
       const volume = Math.max(0.05, Math.min(1, options.volume ?? 0.95));
-      const paceScale = pacing === 'soothing' ? 1.15 : pacing === 'crisp' ? 0.88 : 1.0;
+      const paceScale = 1.05;
 
       const keyframes = this.getPhonemeSequence(phase);
       const totalDur = keyframes.reduce((acc, k) => acc + k.dur * paceScale, 0);
@@ -490,7 +489,6 @@ class VoiceGuidanceEngine {
     const text = this.getPhraseForPhase(phase);
     if (!text) return;
 
-    const pacing = options.pacing || 'soothing';
     const target = options.target || 'down-regulation';
     const volume = options.volume ?? 0.95;
 
@@ -521,9 +519,7 @@ class VoiceGuidanceEngine {
           utterance.lang = voice.lang || 'en-US';
         }
 
-        let baseRate = 0.92;
-        if (pacing === 'soothing') baseRate = 0.84;
-        else if (pacing === 'crisp') baseRate = 1.04;
+        let baseRate = 0.9;
 
         let basePitch = isFemale
           ? (isDistinctGender ? 1.04 : 1.14)
@@ -654,12 +650,7 @@ class VoiceGuidanceEngine {
           utterance.lang = voice.lang || 'en-US';
         }
 
-        const pacing = options.pacing || 'soothing';
-        let rate = 0.90;
-        if (pacing === 'soothing') rate = 0.84;
-        else if (pacing === 'crisp') rate = 1.04;
-
-        utterance.rate = rate;
+        utterance.rate = 0.9;
         utterance.pitch = isFemale
           ? (isDistinctGender ? 1.05 : 1.14)
           : (isDistinctGender ? 0.91 : 0.74);
