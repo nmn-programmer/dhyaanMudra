@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -11,24 +11,18 @@ import {
   X,
 } from 'lucide-react';
 import {
-  CheckInDimension,
   CurrentMoodState,
   PracticeCondition,
   TargetMoodState,
   Technique,
 } from '../types/breathwork';
-import { useFocusTrap } from '../hooks/useFocusTrap';
 import { recommendTechniques } from '../utils/moodRecommender';
 
 interface MoodRecommenderModalProps {
   isOpen: boolean;
   techniques: Technique[];
   onClose: () => void;
-  onSelectAndStart: (
-    tech: Technique,
-    cycles: number,
-    suggestedPreCheckIn?: { dimension: CheckInDimension; scoreBefore: number }
-  ) => void;
+  onSelectAndStart: (tech: Technique, cycles: number) => void;
   onOpenInfoModal: (tech: Technique) => void;
 }
 
@@ -71,13 +65,19 @@ export const MoodRecommenderModal: React.FC<MoodRecommenderModalProps> = ({
   onSelectAndStart,
   onOpenInfoModal,
 }) => {
-  const modalRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(isOpen, modalRef, onClose);
-
   const [currentMood, setCurrentMood] = useState<CurrentMoodState>('anxious');
   const [targetMood, setTargetMood] = useState<TargetMoodState>('calm');
   const [availableMinutes, setAvailableMinutes] = useState<number>(5);
   const [conditions, setConditions] = useState<PracticeCondition[]>([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   const toggleCondition = (cond: PracticeCondition) => {
     setConditions(prev =>
@@ -107,9 +107,7 @@ export const MoodRecommenderModal: React.FC<MoodRecommenderModalProps> = ({
       aria-label="Mood and Protocol Recommender"
     >
       <div
-        ref={modalRef}
-        tabIndex={-1}
-        className="w-full sm:max-w-2xl md:max-w-3xl max-h-[92dvh] sm:max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] p-5 sm:p-7 flex flex-col gap-5 animate-sheet-in focus:outline-none"
+        className="w-full sm:max-w-2xl md:max-w-3xl max-h-[92dvh] sm:max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] p-5 sm:p-7 flex flex-col gap-5 animate-sheet-in"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
@@ -340,18 +338,7 @@ export const MoodRecommenderModal: React.FC<MoodRecommenderModalProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            const suggestedDim: CheckInDimension =
-                              targetMood === 'focus'
-                                ? 'focus'
-                                : targetMood === 'energized'
-                                  ? 'energized'
-                                  : 'calm';
-                            const baselineScore =
-                              currentMood === 'calm' ? 3 : currentMood === 'anxious' || currentMood === 'wired' ? 2 : 2;
-                            onSelectAndStart(technique, match.recommendedCycles, {
-                              dimension: suggestedDim,
-                              scoreBefore: baselineScore,
-                            });
+                            onSelectAndStart(technique, match.recommendedCycles);
                             onClose();
                           }}
                           className="h-10 px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-[var(--shadow-cta)] transition active:scale-95"

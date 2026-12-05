@@ -7,7 +7,6 @@
 import {
   AppSettings,
   BreathHoldRecord,
-  BreathworkPlaylist,
   LungProfile,
   SessionRecord,
   Technique,
@@ -15,51 +14,25 @@ import {
 } from '../types/breathwork';
 
 const DB_NAME = 'aetheria_guest_db';
-const DB_VERSION = 3;
+const DB_VERSION = 2;
 
 export const STORES = {
   SETTINGS: 'settings',
   HISTORY: 'history',
   CUSTOM_TECHNIQUES: 'customTechniques',
-  CUSTOM_PLAYLISTS: 'customPlaylists',
   STATS: 'stats',
   BREATH_HOLD_TESTS: 'breathHoldTests',
-  SYNC_OUTBOX: 'syncOutbox',
 } as const;
-
-export type OutboxOperation =
-  | 'session'
-  | 'sessionCheckIn'
-  | 'settings'
-  | 'lungProfile'
-  | 'breathHold'
-  | 'deleteBreathHold'
-  | 'customTechnique'
-  | 'deleteCustomTechnique'
-  | 'customPlaylist'
-  | 'deleteCustomPlaylist';
-
-export interface SyncOutboxItem {
-  id: string;
-  uid: string;
-  operation: OutboxOperation;
-  payload: unknown;
-  createdAt: number;
-}
 
 type StoreName = typeof STORES[keyof typeof STORES];
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
-function isIdbSupported(): boolean {
-  return typeof window !== 'undefined' && Boolean(window.indexedDB);
-}
-
 function getDB(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
 
   dbPromise = new Promise((resolve, reject) => {
-    if (!isIdbSupported()) {
+    if (typeof window === 'undefined' || !window.indexedDB) {
       reject(new Error('IndexedDB not supported in this environment'));
       return;
     }
@@ -78,17 +51,11 @@ function getDB(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(STORES.CUSTOM_TECHNIQUES)) {
         db.createObjectStore(STORES.CUSTOM_TECHNIQUES, { keyPath: 'id' });
       }
-      if (!db.objectStoreNames.contains(STORES.CUSTOM_PLAYLISTS)) {
-        db.createObjectStore(STORES.CUSTOM_PLAYLISTS, { keyPath: 'id' });
-      }
       if (!db.objectStoreNames.contains(STORES.STATS)) {
         db.createObjectStore(STORES.STATS);
       }
       if (!db.objectStoreNames.contains(STORES.BREATH_HOLD_TESTS)) {
         db.createObjectStore(STORES.BREATH_HOLD_TESTS, { keyPath: 'id' });
-      }
-      if (!db.objectStoreNames.contains(STORES.SYNC_OUTBOX)) {
-        db.createObjectStore(STORES.SYNC_OUTBOX, { keyPath: 'id' });
       }
     };
 
@@ -105,7 +72,6 @@ function getDB(): Promise<IDBDatabase> {
 }
 
 export async function getIdbItem<T>(storeName: StoreName, key: IDBValidKey): Promise<T | null> {
-  if (!isIdbSupported()) return null;
   try {
     const db = await getDB();
     return new Promise((resolve, reject) => {
@@ -123,7 +89,6 @@ export async function getIdbItem<T>(storeName: StoreName, key: IDBValidKey): Pro
 }
 
 export async function setIdbItem<T>(storeName: StoreName, key: IDBValidKey | null, value: T): Promise<void> {
-  if (!isIdbSupported()) return;
   try {
     const db = await getDB();
     return new Promise((resolve, reject) => {
@@ -140,7 +105,6 @@ export async function setIdbItem<T>(storeName: StoreName, key: IDBValidKey | nul
 }
 
 export async function getAllIdbItems<T>(storeName: StoreName): Promise<T[]> {
-  if (!isIdbSupported()) return [];
   try {
     const db = await getDB();
     return new Promise((resolve, reject) => {
@@ -158,7 +122,6 @@ export async function getAllIdbItems<T>(storeName: StoreName): Promise<T[]> {
 }
 
 export async function deleteIdbItem(storeName: StoreName, key: IDBValidKey): Promise<void> {
-  if (!isIdbSupported()) return;
   try {
     const db = await getDB();
     return new Promise((resolve, reject) => {
@@ -175,7 +138,6 @@ export async function deleteIdbItem(storeName: StoreName, key: IDBValidKey): Pro
 }
 
 export async function clearIdbStore(storeName: StoreName): Promise<void> {
-  if (!isIdbSupported()) return;
   try {
     const db = await getDB();
     return new Promise((resolve, reject) => {
@@ -199,26 +161,9 @@ export async function clearAllIdbStores(): Promise<void> {
     clearIdbStore(STORES.SETTINGS),
     clearIdbStore(STORES.HISTORY),
     clearIdbStore(STORES.CUSTOM_TECHNIQUES),
-    clearIdbStore(STORES.CUSTOM_PLAYLISTS),
     clearIdbStore(STORES.STATS),
     clearIdbStore(STORES.BREATH_HOLD_TESTS),
-    clearIdbStore(STORES.SYNC_OUTBOX),
   ]);
-}
-
-export async function enqueueSyncItem(item: SyncOutboxItem): Promise<void> {
-  await setIdbItem(STORES.SYNC_OUTBOX, null, item);
-}
-
-export async function getPendingSyncItems(uid: string): Promise<SyncOutboxItem[]> {
-  const all = await getAllIdbItems<SyncOutboxItem>(STORES.SYNC_OUTBOX);
-  return all
-    .filter(item => item && item.uid === uid)
-    .sort((a, b) => a.createdAt - b.createdAt);
-}
-
-export async function removeSyncItem(id: string): Promise<void> {
-  await deleteIdbItem(STORES.SYNC_OUTBOX, id);
 }
 
 /**
@@ -228,17 +173,15 @@ export async function dumpGuestData(): Promise<{
   settings: AppSettings | null;
   history: SessionRecord[];
   customTechniques: Technique[];
-  customPlaylists: BreathworkPlaylist[];
   stats: UserStats | null;
   lungProfile: LungProfile | null;
   breathHoldTests: BreathHoldRecord[];
 } | null> {
   try {
-    const [settings, history, customTechniques, customPlaylists, stats, lungProfile, breathHoldTests] = await Promise.all([
+    const [settings, history, customTechniques, stats, lungProfile, breathHoldTests] = await Promise.all([
       getIdbItem<AppSettings>(STORES.SETTINGS, 'current'),
       getAllIdbItems<SessionRecord>(STORES.HISTORY),
       getAllIdbItems<Technique>(STORES.CUSTOM_TECHNIQUES),
-      getAllIdbItems<BreathworkPlaylist>(STORES.CUSTOM_PLAYLISTS),
       getIdbItem<UserStats>(STORES.STATS, 'summary'),
       getIdbItem<LungProfile>(STORES.SETTINGS, 'lung_profile'),
       getAllIdbItems<BreathHoldRecord>(STORES.BREATH_HOLD_TESTS),
@@ -248,7 +191,6 @@ export async function dumpGuestData(): Promise<{
       settings,
       history,
       customTechniques,
-      customPlaylists,
       stats,
       lungProfile,
       breathHoldTests,

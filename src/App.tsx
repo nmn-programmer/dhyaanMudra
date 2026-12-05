@@ -11,12 +11,9 @@ import {
   LungProfile,
   BreathHoldRecord,
   BreathHoldTestMode,
-  BreathworkPlaylist,
-  SessionCheckIn,
   SessionRecord,
 } from './types/breathwork';
 import { DEFAULT_TECHNIQUES } from './data/techniques';
-import { DEFAULT_PLAYLISTS } from './data/playlists';
 import { audioEngine } from './audio/audioEngine';
 import {
   loadSettings,
@@ -24,8 +21,6 @@ import {
   loadCustomTechniques,
   saveCustomTechniques,
   getAllTechniques,
-  loadCustomPlaylists,
-  saveCustomPlaylists,
   loadUserStats,
   saveUserStats,
   sanitizeSettings,
@@ -40,7 +35,6 @@ import {
 import { cloudSync } from './services/cloudSyncService';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { useBreathSession } from './hooks/useBreathSession';
-import { useFocusTrap } from './hooks/useFocusTrap';
 import { AppHeader } from './components/AppHeader';
 import { PracticeStage } from './components/PracticeStage';
 import { AuthModal } from './components/AuthModal';
@@ -48,7 +42,6 @@ import { CustomPatternStudio } from './components/CustomPatternStudio';
 import { TechniqueInfoModal } from './components/TechniqueInfoModal';
 import { CycleConfigModal } from './components/CycleConfigModal';
 import { MoodRecommenderModal } from './components/MoodRecommenderModal';
-import { PlaylistsModal } from './components/PlaylistsModal';
 import { ExploreBento } from './components/ExploreBento';
 import { ControlsBento } from './components/ControlsBento';
 import { InsightsView } from './components/InsightsView';
@@ -67,7 +60,6 @@ function MainApp() {
     getAllTechniques(settings.safetyFilter)
   );
   const [customTechniques, setCustomTechniques] = useState<Technique[]>(loadCustomTechniques);
-  const [customPlaylists, setCustomPlaylists] = useState<BreathworkPlaylist[]>(loadCustomPlaylists);
 
   // Navigation & layout state
   const [activeView, setActiveView] = useState<AppView>('practice');
@@ -81,15 +73,10 @@ function MainApp() {
   const [showHamburger, setShowHamburger] = useState(false);
   const [showMobileControls, setShowMobileControls] = useState(false);
   const [showPatternStudio, setShowPatternStudio] = useState(false);
-  const [editingCustomTechnique, setEditingCustomTechnique] = useState<Technique | null>(null);
   const [showCycleConfig, setShowCycleConfig] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showMoodRecommender, setShowMoodRecommender] = useState(false);
-  const [showPlaylistsModal, setShowPlaylistsModal] = useState(false);
   const [infoModalTechnique, setInfoModalTechnique] = useState<Technique | null>(null);
-
-  const mobileControlsRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(showMobileControls, mobileControlsRef, () => setShowMobileControls(false));
 
   // Refs synced for async callbacks
   const settingsRef = useRef(settings);
@@ -112,25 +99,10 @@ function MainApp() {
     }
   }, []);
 
-  const handleCheckInUpdated = useCallback(
-    (sessionId: string, checkIn: SessionCheckIn, updatedStats: UserStats) => {
-      setUserStats(updatedStats);
-      const activeUser = userRef.current;
-      if (activeUser && !activeUser.isGuest) {
-        cloudSync.syncSessionCheckIn(sessionId, checkIn);
-      }
-    },
-    []
-  );
-
-  // Extracted 60fps wall-clock breathwork timing & playback engine
+  // Extracted 60fps breathwork timing & playback engine
   const {
     currentTechnique,
-    effectiveSteps,
-    currentRampSeconds,
     sessionTargetCycles,
-    activePlaylist,
-    playlistStageIndex,
     isRunning,
     currentStepIndex,
     currentPhase,
@@ -139,24 +111,17 @@ function MainApp() {
     remainingPhaseSeconds,
     completedCycles,
     isCompleted,
-    preCheckIn,
-    setPreCheckIn,
-    postCheckInSubmitted,
-    submitPostCheckIn,
     startSession,
     pauseSession,
     resetSession,
     selectTechnique,
-    startPlaylist,
     skipPrep,
     setTargetCycles,
     enforceSafetyFilter,
   } = useBreathSession({
     settings,
-    allTechniques,
     initialTechnique,
     onSessionRecorded: handleSessionRecorded,
-    onCheckInUpdated: handleCheckInUpdated,
   });
 
   // Idle Zen Mode state (collapses side columns & header + slowly darkens screen)
@@ -191,10 +156,6 @@ function MainApp() {
       if (data.customTechniques) {
         setCustomTechniques(data.customTechniques);
         saveCustomTechniques(data.customTechniques);
-      }
-      if (data.customPlaylists) {
-        setCustomPlaylists(data.customPlaylists);
-        saveCustomPlaylists(data.customPlaylists);
       }
       setAllTechniques(getAllTechniques(nextSafetyFilter));
       if (data.stats) {
@@ -341,9 +302,7 @@ function MainApp() {
         showCycleConfig ||
         showPatternStudio ||
         showAuthModal ||
-        showMoodRecommender ||
-        showPlaylistsModal ||
-        showMobileControls
+        showMoodRecommender
       ) {
         return;
       }
@@ -406,19 +365,14 @@ function MainApp() {
     selectTechnique,
     showAuthModal,
     showCycleConfig,
-    showMobileControls,
     showMoodRecommender,
     showPatternStudio,
-    showPlaylistsModal,
     startSession,
     toggleMute,
   ]);
 
   const handleSaveCustomPattern = (newPattern: Technique) => {
-    const exists = customTechniques.some(t => t.id === newPattern.id);
-    const updated = exists
-      ? customTechniques.map(t => (t.id === newPattern.id ? newPattern : t))
-      : [newPattern, ...customTechniques];
+    const updated = [newPattern, ...customTechniques];
     setCustomTechniques(updated);
     saveCustomTechniques(updated);
     setAllTechniques(getAllTechniques(settings.safetyFilter));
@@ -442,27 +396,6 @@ function MainApp() {
     }
   };
 
-  const handleSaveCustomPlaylist = (playlist: BreathworkPlaylist) => {
-    const exists = customPlaylists.some(p => p.id === playlist.id);
-    const updated = exists
-      ? customPlaylists.map(p => (p.id === playlist.id ? playlist : p))
-      : [playlist, ...customPlaylists];
-    setCustomPlaylists(updated);
-    saveCustomPlaylists(updated);
-    if (user && !user.isGuest) {
-      cloudSync.syncCustomPlaylist(playlist);
-    }
-  };
-
-  const handleDeleteCustomPlaylist = (id: string) => {
-    const updated = customPlaylists.filter(p => p.id !== id);
-    setCustomPlaylists(updated);
-    saveCustomPlaylists(updated);
-    if (user && !user.isGuest) {
-      cloudSync.deleteCustomPlaylist(id);
-    }
-  };
-
   const cyclePrepDuration = () => {
     const options = [0, 3, 5, 10];
     const currentIndex = options.indexOf(settings.prepDuration);
@@ -475,7 +408,6 @@ function MainApp() {
     setUserStats(loadUserStats());
     setSettings(loadedSettings);
     setCustomTechniques(loadCustomTechniques());
-    setCustomPlaylists(loadCustomPlaylists());
     setLungProfile(loadLungProfile());
     setBreathHoldRecords(loadBreathHoldRecords());
     setAllTechniques(getAllTechniques(loadedSettings.safetyFilter));
@@ -545,18 +477,6 @@ function MainApp() {
       ? allTechniques
       : allTechniques.filter(t => t.outcomes?.includes(selectedOutcome));
 
-  const allPlaylists = useMemo(() => {
-    const combined = [...DEFAULT_PLAYLISTS, ...customPlaylists];
-    return settings.safetyFilter
-      ? combined.filter(p => p.intensity !== 'intense')
-      : combined;
-  }, [customPlaylists, settings.safetyFilter]);
-
-  const allUnfilteredTechniques = useMemo(
-    () => [...DEFAULT_TECHNIQUES, ...customTechniques],
-    [customTechniques]
-  );
-
   // Collapse desktop side columns too when Zen mode dims during idle practice
   const showLeftPane = isLeftPanelOpen && !isZenDimmed;
   const showRightPane = isRightPanelOpen && !isZenDimmed;
@@ -565,11 +485,7 @@ function MainApp() {
     <PracticeStage
       fullscreenMode={fullscreenMode}
       currentTechnique={currentTechnique}
-      effectiveSteps={effectiveSteps}
-      currentRampSeconds={currentRampSeconds}
       sessionTargetCycles={sessionTargetCycles}
-      activePlaylist={activePlaylist}
-      playlistStageIndex={playlistStageIndex}
       isRunning={isRunning}
       currentStepIndex={currentStepIndex}
       currentPhase={currentPhase}
@@ -583,17 +499,11 @@ function MainApp() {
       isLeftPanelOpen={isLeftPanelOpen}
       isRightPanelOpen={isRightPanelOpen}
       settings={settings}
-      preCheckIn={preCheckIn}
-      onSetPreCheckIn={setPreCheckIn}
-      postCheckInSubmitted={postCheckInSubmitted}
-      onSubmitPostCheckIn={submitPostCheckIn}
       onUserInteraction={resetZenTimer}
       onOpenLeftPanel={() => setIsLeftPanelOpen(true)}
       onOpenRightPanel={() => setIsRightPanelOpen(true)}
       onOpenInfoModal={(tech) => setInfoModalTechnique(tech)}
       onOpenCycleConfig={() => setShowCycleConfig(true)}
-      onOpenPlaylists={() => setShowPlaylistsModal(true)}
-      onToggleAutoRamp={() => handleUpdateSettings({ autoRampEnabled: !settings.autoRampEnabled })}
       onCyclePrepDuration={cyclePrepDuration}
       onSkipPrep={skipPrep}
       onStartSession={startSession}
@@ -685,16 +595,8 @@ function MainApp() {
                       outcomeCountMap={outcomeCountMap}
                       onSelectTechnique={tech => selectTechnique(tech)}
                       onOpenInfoModal={tech => setInfoModalTechnique(tech)}
-                      onOpenPatternStudio={() => {
-                        setEditingCustomTechnique(null);
-                        setShowPatternStudio(true);
-                      }}
-                      onEditCustomTechnique={tech => {
-                        setEditingCustomTechnique(tech);
-                        setShowPatternStudio(true);
-                      }}
+                      onOpenPatternStudio={() => setShowPatternStudio(true)}
                       onOpenMoodRecommender={() => setShowMoodRecommender(true)}
-                      onOpenPlaylists={() => setShowPlaylistsModal(true)}
                     />
                   </div>
                 </div>
@@ -778,16 +680,8 @@ function MainApp() {
                       setActiveView('practice');
                     }}
                     onOpenInfoModal={tech => setInfoModalTechnique(tech)}
-                    onOpenPatternStudio={() => {
-                      setEditingCustomTechnique(null);
-                      setShowPatternStudio(true);
-                    }}
-                    onEditCustomTechnique={tech => {
-                      setEditingCustomTechnique(tech);
-                      setShowPatternStudio(true);
-                    }}
+                    onOpenPatternStudio={() => setShowPatternStudio(true)}
                     onOpenMoodRecommender={() => setShowMoodRecommender(true)}
-                    onOpenPlaylists={() => setShowPlaylistsModal(true)}
                   />
                 </div>
               </div>
@@ -798,8 +692,6 @@ function MainApp() {
             <main className="flex-1 overflow-y-auto no-scrollbar animate-fade-scale">
               <InsightsView
                 stats={userStats}
-                dailyGoalMinutes={settings.dailyGoalMinutes}
-                graceDayEnabled={settings.graceDayEnabled}
                 lungProfile={lungProfile}
                 breathHoldRecords={breathHoldRecords}
                 onUpdateLungProfile={handleUpdateLungProfile}
@@ -807,10 +699,7 @@ function MainApp() {
                 onDeleteBreathHoldRecord={handleDeleteBreathHoldRecord}
                 onStartRecommendedTechnique={handleStartRecommendedTechniqueById}
                 onStartPractice={() => setActiveView('practice')}
-                onOpenPatternStudio={() => {
-                  setEditingCustomTechnique(null);
-                  setShowPatternStudio(true);
-                }}
+                onOpenPatternStudio={() => setShowPatternStudio(true)}
               />
             </main>
           )}
@@ -826,11 +715,7 @@ function MainApp() {
         themeMode={settings.themeMode}
         onToggleTheme={toggleTheme}
         onOpenControls={() => setShowMobileControls(true)}
-        onOpenPatternStudio={() => {
-          setEditingCustomTechnique(null);
-          setShowPatternStudio(true);
-        }}
-        onOpenPlaylists={() => setShowPlaylistsModal(true)}
+        onOpenPatternStudio={() => setShowPatternStudio(true)}
         onEnterFullscreen={enterFullscreenPractice}
         onOpenAuthModal={() => setShowAuthModal(true)}
         onDataRestored={handleDataRefresh}
@@ -846,10 +731,8 @@ function MainApp() {
           aria-label="Controls and audio preferences"
         >
           <div
-            ref={mobileControlsRef}
-            tabIndex={-1}
             onClick={e => e.stopPropagation()}
-            className="w-full sm:max-w-lg max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] p-5 animate-sheet-in focus:outline-none"
+            className="w-full sm:max-w-lg max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] p-5 animate-sheet-in"
           >
             <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-[var(--border-hairline)]">
               <div>
@@ -891,31 +774,10 @@ function MainApp() {
 
       {showPatternStudio && (
         <CustomPatternStudio
-          onClose={() => {
-            setShowPatternStudio(false);
-            setEditingCustomTechnique(null);
-          }}
+          onClose={() => setShowPatternStudio(false)}
           onSavePattern={handleSaveCustomPattern}
           existingCustoms={customTechniques}
-          builtInPresets={DEFAULT_TECHNIQUES}
-          initialEditingTechnique={editingCustomTechnique}
           onDeletePattern={handleDeleteCustomPattern}
-        />
-      )}
-
-      {showPlaylistsModal && (
-        <PlaylistsModal
-          isOpen={showPlaylistsModal}
-          playlists={allPlaylists}
-          techniques={allUnfilteredTechniques}
-          activePlaylistId={activePlaylist?.id}
-          onClose={() => setShowPlaylistsModal(false)}
-          onStartPlaylist={(pl) => {
-            startPlaylist(pl, true);
-            setActiveView('practice');
-          }}
-          onSaveCustomPlaylist={handleSaveCustomPlaylist}
-          onDeleteCustomPlaylist={handleDeleteCustomPlaylist}
         />
       )}
 
@@ -933,10 +795,7 @@ function MainApp() {
           isOpen={showMoodRecommender}
           techniques={allTechniques}
           onClose={() => setShowMoodRecommender(false)}
-          onSelectAndStart={(tech, cycles, suggestedPreCheckIn) => {
-            if (suggestedPreCheckIn) {
-              setPreCheckIn(suggestedPreCheckIn);
-            }
+          onSelectAndStart={(tech, cycles) => {
             selectTechnique(tech, cycles, true);
             setActiveView('practice');
           }}

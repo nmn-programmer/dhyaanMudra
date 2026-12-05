@@ -1,9 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X, AlertTriangle, CheckCircle2, Info, HeartPulse,
   Brain, Clock, Repeat, Play, Plus, Trash2, History, BookmarkCheck, ListChecks, ShieldOff, Utensils
 } from 'lucide-react';
-import { useFocusTrap } from '../hooks/useFocusTrap';
 import { Technique } from '../types/breathwork';
 import {
   loadCyclePreferences,
@@ -43,8 +42,14 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
     }
   }, [technique]);
 
-  const modalRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(Boolean(technique), modalRef, onClose);
+  useEffect(() => {
+    if (!technique) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [technique, onClose]);
 
   if (!technique) return null;
 
@@ -130,9 +135,7 @@ export const TechniqueInfoModal: React.FC<TechniqueInfoModalProps> = ({
       aria-label={`${technique.name} details and cycle settings`}
     >
       <div
-        ref={modalRef}
-        tabIndex={-1}
-        className="w-full sm:max-w-2xl md:max-w-3xl max-h-[92dvh] sm:max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] p-5 sm:p-7 relative flex flex-col animate-sheet-in focus:outline-none"
+        className="w-full sm:max-w-2xl md:max-w-3xl max-h-[92dvh] sm:max-h-[88dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-[var(--shadow-elevated)] p-5 sm:p-7 relative flex flex-col animate-sheet-in"
         onClick={e => e.stopPropagation()}
       >
         {/* Header bar */}

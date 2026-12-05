@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Flame, Clock, Activity, Calendar, TrendingUp, Timer, Sparkles,
-  Award, CheckCircle2, Lock, Sun, Sunset, Moon, Zap, Crown, Shield, PlusCircle, Play, HeartPulse, ShieldCheck
+  Award, CheckCircle2, Lock, Sun, Sunset, Moon, Zap, Crown, Shield, PlusCircle, Play, HeartPulse
 } from 'lucide-react';
 import {
   BreathHoldRecord,
@@ -10,8 +10,6 @@ import {
   UserStats,
 } from '../types/breathwork';
 import {
-  calculateTodayGoalProgress,
-  computeCheckInEffectiveness,
   computeEnhancedAnalytics,
   evaluateAchievements,
   getLast14DaysActivity,
@@ -22,8 +20,6 @@ import { BreathHoldLab } from './BreathHoldLab';
 
 interface InsightsViewProps {
   stats: UserStats;
-  dailyGoalMinutes: number;
-  graceDayEnabled: boolean;
   lungProfile: LungProfile;
   breathHoldRecords: BreathHoldRecord[];
   onUpdateLungProfile: (profile: LungProfile) => void;
@@ -36,8 +32,6 @@ interface InsightsViewProps {
 
 export const InsightsView: React.FC<InsightsViewProps> = ({
   stats,
-  dailyGoalMinutes,
-  graceDayEnabled,
   lungProfile,
   breathHoldRecords,
   onUpdateLungProfile,
@@ -49,7 +43,6 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
 }) => {
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     breathHold: true,
-    effectiveness: true,
     trends: true,
     milestones: true,
     history: true,
@@ -60,23 +53,12 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
 
   const analytics = useMemo(() => computeEnhancedAnalytics(stats), [stats]);
   const activity14Days = useMemo(() => getLast14DaysActivity(stats.history), [stats.history]);
-  const goalProgress = useMemo(
-    () => calculateTodayGoalProgress(stats.history, dailyGoalMinutes),
-    [stats.history, dailyGoalMinutes]
-  );
-  const effectivenessList = useMemo(
-    () => computeCheckInEffectiveness(stats.history),
-    [stats.history]
-  );
   const achievements = useMemo(
     () => evaluateAchievements(stats, loadCustomTechniques().length),
     [stats]
   );
 
   const unlockedCount = achievements.filter(a => a.unlocked).length;
-  const ringRadius = 22;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringDashOffset = ringCircumference * (1 - goalProgress.pct / 100);
 
   const formatTime = (mins: number) => {
     if (mins < 60) return `${Math.round(mins)}m`;
@@ -101,45 +83,8 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
 
   return (
     <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4">
-      {/* Top KPI + Daily Goal Ring Bento Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] p-3.5 sm:p-5 flex items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] mb-1">
-              <span>Today&apos;s Goal</span>
-            </div>
-            <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-[var(--ink-primary)]">
-              {goalProgress.todayMinutes}m <span className="text-xs font-normal text-[var(--ink-muted)]">/ {goalProgress.goalMinutes}m</span>
-            </div>
-            <div className="text-[11px] text-[var(--accent-ink)] mt-0.5">
-              {goalProgress.goalMet ? 'Daily goal met' : `${goalProgress.pct}% of target`}
-            </div>
-          </div>
-
-          <svg width="56" height="56" viewBox="0 0 56 56" className="shrink-0 -rotate-90" aria-hidden="true">
-            <circle
-              cx="28"
-              cy="28"
-              r={ringRadius}
-              fill="none"
-              stroke="var(--surface-subtle)"
-              strokeWidth="5"
-            />
-            <circle
-              cx="28"
-              cy="28"
-              r={ringRadius}
-              fill="none"
-              stroke="var(--accent)"
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeDasharray={ringCircumference}
-              strokeDashoffset={ringDashOffset}
-              className="transition-all duration-700 ease-out"
-            />
-          </svg>
-        </div>
-
+      {/* Top 3 KPI Bento Row */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
         <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] p-3.5 sm:p-5">
           <div className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] mb-1">
             <Flame className="w-4 h-4 text-[var(--contrast)] shrink-0" />
@@ -147,16 +92,6 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
           </div>
           <div className="text-xl sm:text-3xl font-bold font-mono tabular-nums text-[var(--ink-primary)]">
             {stats.currentStreak}
-          </div>
-          <div className="text-[11px] text-[var(--ink-muted)] flex items-center gap-1 mt-0.5">
-            <ShieldCheck className="w-3 h-3 text-[var(--teal)] shrink-0" />
-            <span className="truncate">
-              {graceDayEnabled
-                ? stats.graceDaysUsedDates && stats.graceDaysUsedDates.length > 0
-                  ? `Grace saved ${stats.graceDaysUsedDates[0]}`
-                  : '1/wk Grace active'
-                : 'Strict streak mode'}
-            </span>
           </div>
         </div>
 
@@ -199,51 +134,6 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
           onDeleteRecord={onDeleteBreathHoldRecord}
           onStartRecommendedTechnique={onStartRecommendedTechnique}
         />
-      </BentoSection>
-
-      {/* Collapsible Bento: What Works Best for You (Post-Session State Analytics) */}
-      <BentoSection
-        id="insights-effectiveness"
-        title="What Works Best for You"
-        subtitle="Techniques ranked by your post-session calm, focus, and energy ratings"
-        countLabel={`${effectivenessList.length} tracked`}
-        icon={<Sparkles className="w-4 h-4" />}
-        isOpen={openSections.effectiveness}
-        onToggle={() => toggle('effectiveness')}
-      >
-        <div className="pt-2">
-          {effectivenessList.length === 0 ? (
-            <div className="p-4 rounded-xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] text-xs text-[var(--ink-secondary)] leading-relaxed">
-              Tap the quick 1–5 rating at the end of a practice session to discover which breathwork patterns shift your nervous system state the most.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {effectivenessList.slice(0, 6).map(item => (
-                <div
-                  key={item.techniqueName}
-                  className="p-3.5 rounded-xl bg-[var(--canvas-elevated)] border border-[var(--border-hairline)] space-y-1.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs sm:text-sm font-semibold text-[var(--ink-primary)] truncate">
-                      {item.techniqueName}
-                    </span>
-                    <span className="text-xs font-mono tabular-nums font-bold text-[var(--accent-ink)] shrink-0">
-                      {item.avgPostScore}/5
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)] font-mono tabular-nums">
-                    <span className="capitalize">Top shift: {item.topDimension}</span>
-                    <span>
-                      {item.avgDelta !== 0
-                        ? `${item.avgDelta > 0 ? `+${item.avgDelta}` : item.avgDelta} avg delta`
-                        : `${item.ratedSessions} check-in${item.ratedSessions === 1 ? '' : 's'}`}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       </BentoSection>
 
       {/* Collapsible Bento: Trends & Circadian Rhythm */}
@@ -520,18 +410,11 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                       <div className="text-xs sm:text-sm font-mono tabular-nums font-semibold text-[var(--accent-ink)]">
                         {mins}m {secs}s
                       </div>
-                      {record.checkIn ? (
-                        <div className="text-[11px] font-mono tabular-nums text-[var(--teal)] capitalize">
-                          {record.checkIn.scoreAfter}/5 {record.checkIn.dimension}
-                          {typeof record.checkIn.delta === 'number'
-                            ? ` (${record.checkIn.delta >= 0 ? `+${record.checkIn.delta}` : record.checkIn.delta})`
-                            : ''}
-                        </div>
-                      ) : (record.holdSeconds ?? 0) > 0 ? (
+                      {(record.holdSeconds ?? 0) > 0 && (
                         <div className="text-[11px] font-mono tabular-nums text-[var(--ink-muted)]">
                           {record.holdSeconds}s hold
                         </div>
-                      ) : null}
+                      )}
                     </div>
                   </div>
                 );
